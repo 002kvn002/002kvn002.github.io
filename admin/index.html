@@ -19887,32 +19887,8 @@
 						</div>
 					</div>
 
-					<!-- 证书校验设置 -->
-					<div class="form-group" style="margin-top:18px;padding-top:16px;border-top:1px solid rgba(128,128,128,.25);">
-						<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-							<label style="margin:0;font-weight:600;">🔐 证书校验（SPKI 固定）</label>
-							<div class="checkbox-group" style="margin:0;">
-								<input type="checkbox" id="pinVerifyEnabled"
-									title="启用后强制校验代理证书公钥指纹，防止中间人解密"
-									onchange="markModified('proxy')">
-								<label for="pinVerifyEnabled" class="checkbox-label"
-									title="启用后强制校验代理证书公钥指纹，防止中间人解密">启用校验</label>
-							</div>
-						</div>
-						<div class="input-wrapper">
-							<input type="text" id="pinFingerprint"
-								title="证书公钥指纹（SPKI SHA-256，Base64）"
-								placeholder="留空则使用内置默认值"
-								onchange="markModified('proxy')" oninput="markModified('proxy')"
-								style="font-family:ui-monospace,Consolas,monospace;font-size:12px;">
-						</div>
-						<div style="margin-top:8px;font-size:11px;opacity:.65;line-height:1.6;">
-							服务器换证书后需同步更新此指纹，否则连接会被拒绝。<br>
-							获取命令：<code style="background:rgba(128,128,128,.15);padding:1px 5px;border-radius:3px;">openssl x509 -in server.crt -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | base64</code>
-						</div>
-					</div>
 						<button type="button" class="btn btn-proxyip-help" id="proxy-diag-btn"
-							title="测试代理连通性与证书指纹匹配（不改动任何配置）">
+							title="测试代理连通性（不改动任何配置）">
 							🔍 代理诊断
 						</button>
 
@@ -25533,7 +25509,6 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
   if (window.__zkDiagLoaded) return;      // 幂等：防重复注册
   window.__zkDiagLoaded = true;
 
-  var PIN = 'tBywo9y1c9TFXxrYN40Pa6R1dl378nzBze9GGaOd3UU=';
   var PANEL = null;
 
   function $(id){ return document.getElementById(id); }
@@ -25552,7 +25527,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
       btn.type = 'button';
       btn.className = 'btn btn-proxyip-help';
       btn.textContent = '🔍 代理诊断';
-      btn.title = '测试代理连通性与证书指纹匹配';
+      btn.title = '测试代理连通性';
       group.appendChild(btn);
     }
     return true;
@@ -25587,27 +25562,14 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
     PANEL = document.createElement('div');
     PANEL.id = 'proxy-diag-panel';
     var ok = d.success === true;
-    var pm = d.cert && d.cert.matched;
     var h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'
       + '<strong style="font-size:14px;color:' + (ok ? '#4ade80' : '#f87171') + '">'
       + (ok ? '✅ 诊断通过' : '❌ 诊断失败') + '</strong>'
       + '<span id="proxy-diag-close" style="cursor:pointer;color:#888;padding:0 6px">✕</span></div>';
     h += 行('代理', esc(d.proxy));
-    h += 行('出口 IP', esc(d.ip), pm === false ? 'bad' : '');
+    h += 行('出口 IP', esc(d.ip));
     h += 行('地区', esc(d.loc));
-    h += 行('TLS', esc(d.tls));
-    h += 行('Cipher', d.cipher ? '<span class="mut">' + esc(d.cipher) + '</span>' : '');
     h += 行('耗时', d.responseTime != null ? d.responseTime + ' ms' : null);
-    if (d.cert) {
-      h += '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #333">';
-      h += 行('证书指纹', d.cert.pin
-        ? '<span class="' + (pm ? 'ok' : 'bad') + '">' + esc(String(d.cert.pin).slice(0, 20)) + '…</span>'
-        : '<span class="bad">' + esc(d.cert.error || '未获取') + '</span>');
-      if (pm === true)       h += 行('指纹匹配', '<span class="ok">✓ 匹配（无中间人）</span>');
-      else if (pm === false) h += 行('指纹匹配', '<span class="bad">✗ 不匹配（可能被劫持）</span>');
-      h += 行('期望指纹', '<span class="mut">' + esc(PIN.slice(0, 20)) + '…</span>');
-      h += '</div>';
-    }
     if (d.error) h += '<div class="errbox">' + esc(d.error) + '</div>';
     h += '<div style="margin-top:12px"><button id="proxy-diag-copy" style="padding:4px 10px;background:#333;color:#ccc;border:none;border-radius:4px;cursor:pointer">复制原始 JSON</button></div>';
     PANEL.innerHTML = h;
@@ -30120,14 +30082,6 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			// 标题
 			document.getElementById('pageTitle').textContent = (currentConfig.优选订阅生成?.SUBNAME || 'edgetunnel') + ' 设置页面';
 
-			// 证书校验配置回填（KV: 反代.证书校验）
-			try {
-				const pinCfg = currentConfig.反代 && currentConfig.反代.证书校验;
-				const pinEnabledEl = document.getElementById('pinVerifyEnabled');
-				const pinInputEl = document.getElementById('pinFingerprint');
-				if (pinEnabledEl) pinEnabledEl.checked = (pinCfg && pinCfg.启用 !== undefined) ? pinCfg.启用 !== false : true;
-				if (pinInputEl) pinInputEl.value = (pinCfg && pinCfg.指纹) || '';
-			} catch (e) { console.warn('证书校验回填失败:', e); }
 
 			// 检查 CF 使用情况并显示模块
 			const cfUsageModule = document.getElementById('cfUsageModule');
@@ -34776,17 +34730,6 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 		}
 
 		async function saveProxy() {
-			// 收集证书校验配置到 currentConfig（随保存写入 KV）
-			try {
-				if (!currentConfig.反代) currentConfig.反代 = {};
-				const pinEnabledEl = document.getElementById('pinVerifyEnabled');
-				const pinInputEl = document.getElementById('pinFingerprint');
-				currentConfig.反代.证书校验 = {
-					启用: pinEnabledEl ? pinEnabledEl.checked : true,
-					指纹: pinInputEl ? pinInputEl.value.trim() : ''
-				};
-			} catch (e) { console.warn('证书校验收集失败:', e); }
-
 			const mode = getEffectiveProxyMode();
 			let socksEnabled = null;
 			let socksAccount = '';
