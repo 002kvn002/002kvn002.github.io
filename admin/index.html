@@ -15668,6 +15668,94 @@
 			box-shadow: 0 2px 10px rgba(139, 92, 246, .3)
 		}
 
+		/* ===== XHTTP 模式行与参数弹窗（复用 xmux 的样式体系） ===== */
+		/* 模式下拉：在 .xmux-row-body 的右侧控件区里与「参数配置」按钮同高 */
+		.xhttp-mode-select {
+			flex: 1 1 auto;
+			min-width: 0;
+			max-width: 520px;
+			padding: 8px 10px !important;
+			border-radius: 8px !important;
+			font-size: 14px !important;
+			border: 2px solid #e5e7eb !important;
+		}
+
+		html.dark-mode .xhttp-mode-select {
+			background-color: #1f1f23 !important;
+			color: #f4f4f5 !important;
+			border-color: #34343a !important;
+		}
+
+		/* 弹窗内分组标题（沿用 xmux-field-name 的字重/字号，只加分隔线） */
+		.xhttp-section-title {
+			margin: 18px 0 10px;
+			padding: 0 0 6px;
+			border-bottom: 1px solid var(--xmux-line);
+			color: var(--xmux-ink);
+			font-size: 13.5px;
+			font-weight: 700;
+			letter-spacing: .2px;
+		}
+
+		.xhttp-section-title.first {
+			margin-top: 4px;
+		}
+
+		/* 弹窗里的 select / checkbox 复用 xmux 输入框的外观 */
+		.xmux-field select {
+			width: 100%;
+			padding: 9px 10px;
+			border: 1px solid var(--xmux-line);
+			border-radius: 8px;
+			background: var(--xmux-surface-raised);
+			color: var(--xmux-ink);
+			font-size: 13px;
+			line-height: 1.4;
+			box-sizing: border-box;
+			transition: border-color 0.2s ease, box-shadow 0.2s ease;
+		}
+
+		.xmux-field select:focus {
+			outline: 0;
+			border-color: var(--xmux-accent);
+			box-shadow: 0 0 0 3px var(--xmux-accent-soft);
+		}
+
+		.xmux-field.is-invalid select {
+			border-color: #ef4444;
+		}
+
+		.xmux-field .xhttp-check {
+			align-items: center;
+			display: flex;
+			gap: 10px;
+			min-height: 38px;
+		}
+
+		.xmux-field .xhttp-check input[type="checkbox"] {
+			width: 18px;
+			height: 18px;
+			margin: 0;
+			flex: 0 0 auto;
+		}
+
+		.xmux-field.is-disabled {
+			opacity: .55;
+		}
+
+		/* 窄屏：与 xmuxRow 一样，控件区允许换行 */
+		@media (max-width: 640px) {
+			.xmux-row-body {
+				flex-wrap: wrap
+			}
+
+			.xhttp-mode-select {
+				max-width: none;
+				width: 100%;
+				flex-basis: 100%;
+			}
+		}
+
 		.xmux-modal {
 			--xmux-accent: #f6821f;
 			--xmux-accent-soft: rgba(246, 130, 31, 0.28);
@@ -19210,6 +19298,23 @@
 								<div class="xmux-controls">
 									<button type="button" class="btn btn-xmux-detail xmux-detail-btn" id="xmuxDetailBtn"
 										onclick="openXmuxModal()">⚙️ 参数配置</button>
+								</div>
+							</div>
+						</div>
+
+						<!-- XHTTP 传输模式（仅在 传输协议 = xhttp 时显示；放在 xmuxRow 下方，复用其行样式） -->
+						<div class="form-group xmux-row" id="xhttpModeRow" style="display: none;">
+							<label class="xmux-row-label" for="xhttpMode">XHTTP 模式</label>
+							<div class="xmux-row-body">
+								<select id="xhttpMode" class="xhttp-mode-select" title="XHTTP 传输模式"
+									onchange="handleXhttpModeChange(event)">
+									<option value="stream-one">stream-one · 单请求双向流（默认，稳定）</option>
+									<option value="stream-up">stream-up · 流式上行 + 流式下行（需 Durable Objects）</option>
+									<option value="packet-up">packet-up · 分包上行 + 流式下行（需 Durable Objects）</option>
+								</select>
+								<div class="xmux-controls">
+									<button type="button" class="btn btn-xmux-detail xmux-detail-btn" id="xhttpDetailBtn"
+										onclick="openXhttpModal()">⚙️ 参数配置</button>
 								</div>
 							</div>
 						</div>
@@ -27332,6 +27437,242 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 		</div>
 	</div>
 
+	<!-- XHTTP 模式与参数设置弹窗（stream-one / stream-up / packet-up + 上下行分离） -->
+	<div class="modal-overlay" id="xhttpModal" onclick="closeXhttpModal(event)">
+		<div class="modal xmux-modal" onclick="event.stopPropagation()">
+			<button type="button" class="modal-close" onclick="closeXhttpModal()">×</button>
+			<h2 class="subapi-modal-title xmux-modal-title">⚙️ XHTTP 参数设置</h2>
+			<p class="xmux-modal-subtitle">仅 XHTTP 传输协议生效。传输模式决定上行/下行如何分帧；参数与 Xray 官方 XHTTP 的 <code>extra</code> 对应（由服务端下发给客户端，客户端每次从范围中随机取值）。</p>
+
+			<div class="xmux-intro">
+				⚠️ <strong>stream-one</strong>：单个 POST 双向流，零会话状态、兼容性最好（默认）。<br>
+				<strong>stream-up</strong>：流式上行 POST + 独立 GET 长流下行，需服务端启用 Durable Objects；POST 响应会按「保活间隔」定期写随机长度 X 填充，防止空闲连接被断开。<br>
+				<strong>packet-up</strong>：上行拆成多个带序号 POST、服务端按序号重排后再发给目标，兼容性最强（过任意 CDN 首选），但每个 POST 都计一次请求数。<br>
+				<strong>上下行分离</strong>：上行用节点主地址/协议，下行改用下方单独配置的地址/端口/SNI/ALPN（例如上行 TCP + TLS h2、下行 UDP + QUIC h3）；两个地址必须指向<strong>同一个 Worker</strong>（同一 Durable Object 命名空间）才能会合。<br>
+				官方文档：<a href="https://xtls.github.io/config/transports/xhttp.html" target="_blank" rel="noopener">XHTTP
+					传输配置</a> · <a href="https://github.com/XTLS/Xray-core/discussions/4113" target="_blank"
+					rel="noopener">XHTTP: Beyond REALITY（各模式与参数说明）</a>
+			</div>
+
+			<div class="xhttp-section-title first">传输模式</div>
+			<div class="xmux-grid">
+				<div class="xmux-field" id="xhttpFieldMode">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">XHTTP 模式</span>
+						<span class="xmux-field-key">mode</span>
+					</div>
+					<select id="xhttpModalMode" onchange="handleXhttpModalModeChange()">
+						<option value="stream-one">stream-one · 单请求双向流（默认）</option>
+						<option value="stream-up">stream-up · 流式上行 + 流式下行</option>
+						<option value="packet-up">packet-up · 分包上行 + 流式下行</option>
+					</select>
+					<p class="xmux-field-desc">stream-up / packet-up 需要服务端已绑定 Durable Object（见 wrangler.toml 的 XHTTP_SESSION）；切换后需更新订阅并在客户端重新导入。</p>
+				</div>
+			</div>
+
+			<div class="xhttp-section-title" id="xhttpScTitle">模式参数（仅 packet-up 生效）</div>
+			<div class="xmux-grid">
+				<div class="xmux-field" id="xhttpFieldScMaxEachPostBytes">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">单包上限</span>
+						<span class="xmux-field-key">scMaxEachPostBytes</span>
+					</div>
+					<input type="text" id="xhttpScMaxEachPostBytes" placeholder="500000-1000000" autocomplete="off" spellcheck="false"
+						title="客户端每个上行 POST 最多携带的字节数，可填整数或范围；服务端只接受不超过该范围上限的单包（超限返回 413）。"
+						oninput="handleXhttpFieldInput(event, 'scMaxEachPostBytes')" onchange="handleXhttpFieldCommit(event, 'scMaxEachPostBytes')">
+					<p class="xmux-field-desc">每个上行 POST 的最大数据量；范围写法每次随机。上限不超过 1000000（1MB），服务端以此校验单包大小。</p>
+					<p class="xmux-field-error" id="xhttpErrScMaxEachPostBytes"></p>
+				</div>
+
+				<div class="xmux-field" id="xhttpFieldScMinPostsIntervalMs">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">发包最小间隔（毫秒）</span>
+						<span class="xmux-field-key">scMinPostsIntervalMs</span>
+					</div>
+					<input type="text" id="xhttpScMinPostsIntervalMs" placeholder="10-50" autocomplete="off" spellcheck="false"
+						title="同一会话内相邻上行 POST 的最小间隔（毫秒），可填整数或范围；0 表示不限制。"
+						oninput="handleXhttpFieldInput(event, 'scMinPostsIntervalMs')" onchange="handleXhttpFieldCommit(event, 'scMinPostsIntervalMs')">
+					<p class="xmux-field-desc">客户端两个上行 POST 之间的最小等待时间；范围写法每次随机，0 表示不限制。</p>
+					<p class="xmux-field-error" id="xhttpErrScMinPostsIntervalMs"></p>
+				</div>
+
+				<div class="xmux-field" id="xhttpFieldScMaxBufferedPosts">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">服务端乱序缓存上限</span>
+						<span class="xmux-field-key">scMaxBufferedPosts</span>
+					</div>
+					<input type="text" id="xhttpScMaxBufferedPosts" placeholder="30" autocomplete="off" spellcheck="false"
+						title="服务端最多缓存多少个乱序到达的上行 POST；超出会断开该会话。仅整数，默认 30。"
+						oninput="handleXhttpFieldInput(event, 'scMaxBufferedPosts')" onchange="handleXhttpFieldCommit(event, 'scMaxBufferedPosts')">
+					<p class="xmux-field-desc">乱序 POST 的等待窗口；仅整数（不发包间隔），默认 30。超出后服务端断开该会话，由客户端重连。</p>
+					<p class="xmux-field-error" id="xhttpErrScMaxBufferedPosts"></p>
+				</div>
+			</div>
+
+			<div class="xmux-grid">
+				<div class="xmux-field" id="xhttpFieldScStreamUpServerSecs">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">stream-up 保活间隔（秒）</span>
+						<span class="xmux-field-key">scStreamUpServerSecs</span>
+					</div>
+					<input type="text" id="xhttpScStreamUpServerSecs" placeholder="20-80" autocomplete="off" spellcheck="false"
+						title="仅 stream-up：服务端每隔多少秒向 POST 响应写入一段随机长度 X 填充以保活；可填整数或范围，-1 关闭。"
+						oninput="handleXhttpFieldInput(event, 'scStreamUpServerSecs')" onchange="handleXhttpFieldCommit(event, 'scStreamUpServerSecs')">
+					<p class="xmux-field-desc">服务端在 POST 响应里周期性写 X 填充的间隔；范围写法每次随机，-1 表示关闭。防止下行/空闲长连接被 CDN 掐断。</p>
+					<p class="xmux-field-error" id="xhttpErrScStreamUpServerSecs"></p>
+				</div>
+			</div>
+
+			<div class="xhttp-section-title">通用参数</div>
+			<div class="xmux-grid">
+				<div class="xmux-field" id="xhttpFieldXPaddingBytes">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">填充字节数范围</span>
+						<span class="xmux-field-key">xPaddingBytes</span>
+					</div>
+					<input type="text" id="xhttpXPaddingBytes" placeholder="100-1000" autocomplete="off" spellcheck="false"
+						title="请求头/响应头及 stream-up POST 响应里随机填充的长度范围（字节）；服务端按 HPACK Huffman 长度校验（约 ±2 字节容差）。"
+						oninput="handleXhttpFieldInput(event, 'xPaddingBytes')" onchange="handleXhttpFieldCommit(event, 'xPaddingBytes')">
+					<p class="xmux-field-desc">每次随机生成的填充长度范围（默认 100-1000）；服务端校验结果需落在约 98~1002 之间，范围别写到 1000 以上。</p>
+					<p class="xmux-field-error" id="xhttpErrXPaddingBytes"></p>
+				</div>
+
+				<div class="xmux-field" id="xhttpFieldNoGRPCHeader">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">关闭 gRPC 伪装头</span>
+						<span class="xmux-field-key">noGRPCHeader</span>
+					</div>
+					<div class="xhttp-check">
+						<input type="checkbox" id="xhttpNoGRPCHeader" onchange="handleXhttpFieldToggle(event, 'noGRPCHeader')">
+						<label for="xhttpNoGRPCHeader" class="checkbox-label">noGRPCHeader（stream-up / stream-one 上行不带 Content-Type: application/grpc）</label>
+					</div>
+					<p class="xmux-field-desc">默认关闭（即带 gRPC 伪装头，更接近正常流量）；开启后上行 POST 不带该头，部分 CDN 可能因此不再要求开启 gRPC 支持。</p>
+				</div>
+
+				<div class="xmux-field" id="xhttpFieldNoSSEHeader">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">关闭 SSE 响应头</span>
+						<span class="xmux-field-key">noSSEHeader</span>
+					</div>
+					<div class="xhttp-check">
+						<input type="checkbox" id="xhttpNoSSEHeader" onchange="handleXhttpFieldToggle(event, 'noSSEHeader')">
+						<label for="xhttpNoSSEHeader" class="checkbox-label">noSSEHeader（下行 GET 响应不用 Content-Type: text/event-stream）</label>
+					</div>
+					<p class="xmux-field-desc">默认关闭（即声明 text/event-stream，让中间盒按 SSE 处理、不缓冲）；开启后改为 application/octet-stream，个别 CDN 用 SSE 头不稳定时可尝试。</p>
+				</div>
+			</div>
+
+			<div class="xhttp-section-title" id="xhttpSplitTitle">上下行分离（双协议 · 双地址）</div>
+			<div class="xmux-grid">
+				<div class="xmux-field" id="xhttpFieldSplitEnabled">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">启用上下行分离</span>
+						<span class="xmux-field-key">downloadSettings</span>
+					</div>
+					<div class="xhttp-check">
+						<input type="checkbox" id="xhttpSplitEnabled" onchange="handleXhttpFieldToggle(event, 'splitEnabled')">
+						<label for="xhttpSplitEnabled" class="checkbox-label">下行使用独立地址 / 端口 / TLS 参数（仅 stream-up、packet-up 生效）</label>
+					</div>
+					<p class="xmux-field-desc" id="xhttpSplitHint">stream-one 为单请求双向流，无法分离上下行；请先把模式切到 stream-up 或 packet-up。两个地址必须最终落到同一个 Worker。</p>
+				</div>
+			</div>
+
+			<div class="xmux-grid" id="xhttpSplitGrid">
+				<div class="xmux-field" id="xhttpFieldDownAddress">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">下行地址</span>
+						<span class="xmux-field-key">address</span>
+					</div>
+					<input type="text" id="xhttpDownAddress" placeholder="留空 = 沿用节点地址（可填 IPv6 / 另一优选 IP / 另一域名）" autocomplete="off" spellcheck="false"
+						title="下行 GET 请求使用的独立地址（IPv4 / IPv6 / 域名）；留空则沿用节点主地址。必须指向同一个 Worker（同一 Durable Object 命名空间）。"
+						oninput="handleXhttpFieldInput(event, 'downAddress')" onchange="handleXhttpFieldCommit(event, 'downAddress')">
+					<p class="xmux-field-desc">下行连接的地址，例如另一运营商优选 IP、IPv6 地址、或绑定到同一 Worker 的另一个自定义域名；留空沿用节点地址。</p>
+					<p class="xmux-field-error" id="xhttpErrDownAddress"></p>
+				</div>
+
+				<div class="xmux-field" id="xhttpFieldDownPort">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">下行端口</span>
+						<span class="xmux-field-key">port</span>
+					</div>
+					<input type="text" id="xhttpDownPort" placeholder="留空或 0 = 沿用节点端口（通常 443）" autocomplete="off" spellcheck="false"
+						title="下行连接的端口（1~65535）；0 或留空沿用节点端口。"
+						oninput="handleXhttpFieldInput(event, 'downPort')" onchange="handleXhttpFieldCommit(event, 'downPort')">
+					<p class="xmux-field-desc">下行连接的端口；0 或留空表示沿用节点端口（通常 443）。</p>
+					<p class="xmux-field-error" id="xhttpErrDownPort"></p>
+				</div>
+
+				<div class="xmux-field" id="xhttpFieldDownAlpn">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">下行 ALPN（协议）</span>
+						<span class="xmux-field-key">tlsSettings.alpn</span>
+					</div>
+					<select id="xhttpDownAlpn" onchange="handleXhttpFieldToggle(event, 'downAlpn')">
+						<option value="h3">h3 · QUIC over UDP（下行换协议）</option>
+						<option value="h2">h2 · HTTP/2 over TCP + TLS</option>
+						<option value="">自动（不指定 ALPN）</option>
+					</select>
+					<p class="xmux-field-desc">下行 TLS 协商的 ALPN：h3 走 QUIC（UDP，需该域名开启 HTTP/3），h2 走 TCP+TLS。上行协议由节点主配置的 ALPN 决定，两者不同即构成「双协议」。</p>
+				</div>
+
+				<div class="xmux-field" id="xhttpFieldDownSni">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">下行 SNI</span>
+						<span class="xmux-field-key">serverName</span>
+					</div>
+					<input type="text" id="xhttpDownSni" placeholder="留空 = 沿用节点 SNI" autocomplete="off" spellcheck="false"
+						title="下行 TLS 握手的 serverName（SNI）；留空沿用节点 SNI/域名。"
+						oninput="handleXhttpFieldInput(event, 'downSni')" onchange="handleXhttpFieldCommit(event, 'downSni')">
+					<p class="xmux-field-desc">下行 TLS 的 serverName；留空沿用节点主 SNI（当外部 SNI 需要与上行不同时填写，例如同域不同子域）。</p>
+					<p class="xmux-field-error" id="xhttpErrDownSni"></p>
+				</div>
+
+				<div class="xmux-field" id="xhttpFieldDownHost">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">下行 Host</span>
+						<span class="xmux-field-key">host</span>
+					</div>
+					<input type="text" id="xhttpDownHost" placeholder="留空 = 沿用节点域名" autocomplete="off" spellcheck="false"
+						title="下行 HTTP 请求的 Host / xhttpSettings.host；留空沿用节点域名。"
+						oninput="handleXhttpFieldInput(event, 'downHost')" onchange="handleXhttpFieldCommit(event, 'downHost')">
+					<p class="xmux-field-desc">下行请求的 HTTP Host；留空沿用节点主域名。路径沿用节点 PATH（两端 path 必须一致）。</p>
+					<p class="xmux-field-error" id="xhttpErrDownHost"></p>
+				</div>
+
+				<div class="xmux-field" id="xhttpFieldDownFp">
+					<div class="xmux-field-head">
+						<span class="xmux-field-name">下行 TLS 指纹</span>
+						<span class="xmux-field-key">tlsSettings.fingerprint</span>
+					</div>
+					<select id="xhttpDownFp" onchange="handleXhttpFieldToggle(event, 'downFp')">
+						<option value="chrome">chrome</option>
+						<option value="firefox">firefox</option>
+						<option value="safari">safari</option>
+						<option value="ios">ios</option>
+						<option value="android">android</option>
+						<option value="edge">edge</option>
+						<option value="360">360</option>
+						<option value="qq">qq</option>
+						<option value="random">random</option>
+						<option value="randomized">randomized</option>
+					</select>
+					<p class="xmux-field-desc">下行 TLS 握手的 uTLS 指纹（仅客户端侧生效）；一般与上行保持一致即可。</p>
+				</div>
+			</div>
+
+			<div class="xmux-buttons">
+				<button type="button" class="btn btn-secondary" id="xhttpResetBtn"
+					onclick="resetXhttpDefaults()">还原默认参数</button>
+				<div class="xmux-btn-group">
+					<button type="button" class="btn btn-secondary" id="xhttpCancelBtn"
+						onclick="closeXhttpModal()">取消</button>
+					<button type="button" class="btn btn-primary" id="xhttpSaveBtn"
+						onclick="saveXhttpSettings()">保存</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
 	<!-- 帮助中心：右下角浮动入口（配置向导 + 常见问题，任一份数据拉取成功后显示；可拖动定位）
 	     结构：.nw-fabwrap 负责定位（拖拽 / 位置记忆 / 边界钳制都作用于它）
 	           > .nw-fab（只负责视觉）
@@ -27719,13 +28060,58 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			hMaxReusableSecs: { inputId: 'xmuxHMaxReusableSecs', fieldId: 'xmuxFieldHMaxReusableSecs', errorId: 'xmuxErrHMaxReusableSecs', allowNegative: false, allowRange: true },
 			hKeepAlivePeriod: { inputId: 'xmuxHKeepAlivePeriod', fieldId: 'xmuxFieldHKeepAlivePeriod', errorId: 'xmuxErrHKeepAlivePeriod', allowNegative: true, allowRange: false }
 		};
+		// ===== XHTTP 三模式（stream-one / stream-up / packet-up）与参数：字段元数据 =====
+		// 数据契约：currentConfig['XHTTP模式']（字符串）、currentConfig['XHTTP参数']（对象）、currentConfig['上下行分离']（对象）
+		// 旧后端没有 'XHTTP模式' 字段 → 整行隐藏、不写任何新字段（与 gRPC模式 的字段探测方式一致）
+		let xhttpSaving = false;
+		const XHTTP_MODE_VALUES = ['stream-one', 'stream-up', 'packet-up'];
+		const XHTTP_PARAM_DEFAULTS = {
+			xPaddingBytes: '100-1000',
+			scMaxEachPostBytes: '500000-1000000',
+			scMinPostsIntervalMs: '10-50',
+			scMaxBufferedPosts: 30,
+			scStreamUpServerSecs: '20-80',
+			noGRPCHeader: false,
+			noSSEHeader: false
+		};
+		const XHTTP_SPLIT_DEFAULTS = {
+			启用: false,
+			下行地址: '',
+			下行端口: 0,
+			下行SNI: '',
+			下行Host: '',
+			下行路径: '',
+			下行ALPN: 'h3',
+			下行TLS指纹: 'chrome'
+		};
+		// key 与后端 XHTTP参数 的子键同名；kind: range（整数或 min-max 范围）、int（仅整数）、toggle（复选框/下拉）
+		const XHTTP_FIELD_META = {
+			scMaxEachPostBytes: { inputId: 'xhttpScMaxEachPostBytes', fieldId: 'xhttpFieldScMaxEachPostBytes', errorId: 'xhttpErrScMaxEachPostBytes', kind: 'range', allowNegative: false, min: 1, max: 1000000, modes: ['packet-up'], placeholder: '500000-1000000' },
+			scMinPostsIntervalMs: { inputId: 'xhttpScMinPostsIntervalMs', fieldId: 'xhttpFieldScMinPostsIntervalMs', errorId: 'xhttpErrScMinPostsIntervalMs', kind: 'range', allowNegative: false, min: 0, max: 2147483647, modes: ['packet-up'], placeholder: '10-50' },
+			scMaxBufferedPosts: { inputId: 'xhttpScMaxBufferedPosts', fieldId: 'xhttpFieldScMaxBufferedPosts', errorId: 'xhttpErrScMaxBufferedPosts', kind: 'int', allowNegative: false, min: 1, max: 100000, modes: ['packet-up'], placeholder: '30' },
+			scStreamUpServerSecs: { inputId: 'xhttpScStreamUpServerSecs', fieldId: 'xhttpFieldScStreamUpServerSecs', errorId: 'xhttpErrScStreamUpServerSecs', kind: 'range', allowNegative: true, min: -1, max: 2147483647, modes: ['stream-up'], placeholder: '20-80' },
+			xPaddingBytes: { inputId: 'xhttpXPaddingBytes', fieldId: 'xhttpFieldXPaddingBytes', errorId: 'xhttpErrXPaddingBytes', kind: 'range', allowNegative: false, min: 10, max: 2000, modes: ['stream-one', 'stream-up', 'packet-up'], placeholder: '100-1000' },
+			noGRPCHeader: { inputId: 'xhttpNoGRPCHeader', fieldId: 'xhttpFieldNoGRPCHeader', kind: 'toggle' },
+			noSSEHeader: { inputId: 'xhttpNoSSEHeader', fieldId: 'xhttpFieldNoSSEHeader', kind: 'toggle' },
+		};
+		// 上下行分离字段（写入 currentConfig['上下行分离']，后端键名为中文）
+		const XHTTP_SPLIT_META = {
+			splitEnabled: { configKey: '启用', kind: 'toggle', inputId: 'xhttpSplitEnabled' },
+			downAddress: { configKey: '下行地址', fieldId: 'xhttpFieldDownAddress', errorId: 'xhttpErrDownAddress', kind: 'host', inputId: 'xhttpDownAddress', placeholder: '留空 = 沿用节点地址（可填 IPv6 / 另一优选 IP / 另一域名）' },
+			downPort: { configKey: '下行端口', fieldId: 'xhttpFieldDownPort', errorId: 'xhttpErrDownPort', kind: 'port', inputId: 'xhttpDownPort', placeholder: '留空或 0 = 沿用节点端口（通常 443）' },
+			downSni: { configKey: '下行SNI', fieldId: 'xhttpFieldDownSni', errorId: 'xhttpErrDownSni', kind: 'host', inputId: 'xhttpDownSni', placeholder: '留空 = 沿用节点 SNI' },
+			downHost: { configKey: '下行Host', fieldId: 'xhttpFieldDownHost', errorId: 'xhttpErrDownHost', kind: 'host', inputId: 'xhttpDownHost', placeholder: '留空 = 沿用节点域名' },
+			downAlpn: { configKey: '下行ALPN', kind: 'toggle', inputId: 'xhttpDownAlpn' },
+			downFp: { configKey: '下行TLS指纹', kind: 'toggle', inputId: 'xhttpDownFp' },
+		};
 		// 「还原默认设置」使用的默认值
 		const XMUX_DEFAULT_VALUES = {
-			maxConnections: 4,
+			// 全 0：Xray 内置随机默认（maxConcurrency 16-32、hMaxRequestTimes 600-900、hMaxReusableSecs 1800-3000）
+			maxConnections: 0,
 			maxConcurrency: 0,
 			cMaxReuseTimes: 0,
 			hMaxRequestTimes: 0,
-			hMaxReusableSecs: 3600,
+			hMaxReusableSecs: 0,
 			hKeepAlivePeriod: 0
 		};
 		// Xray 这几个字段是 int32，归一化时做硬上界，避免超界导致后端配置解析失败
@@ -30637,6 +31023,8 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			updateTransportGrpcTooltipVisibility(true);
 			// 只有 XHTTP 传输协议才显示「连接复用」
 			syncXmuxRowVisibility();
+			// 只有 XHTTP 传输协议才显示「XHTTP 模式」（位于 xmuxRow 下方）
+			syncXhttpRowsVisibility();
 			const protocolSelect = document.getElementById('protocol');
 			updateProtocolOptionAvailability(protocolSelect ? protocolSelect.value : '');
 			markModified('config');
@@ -30668,6 +31056,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 					grpcUserAgentGroup.style.display = 'none';
 				}
 				hideTransportGrpcTooltip();
+				syncXhttpRowsFromConfig();
 				return;
 			}
 
@@ -30689,6 +31078,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 
 			updateGrpcModeVisibility();
 			updateTransportGrpcTooltipVisibility(false);
+			syncXhttpRowsFromConfig();
 		}
 
 		function syncSSProtocolSettingsFromConfig() {
@@ -33614,6 +34004,449 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			showToast('已填入默认参数，点击「保存」后才会生效', 'info');
 		}
 
+		// ===== XHTTP 三模式与参数：读取 / 显隐 / 弹窗 / 校验 / 保存 =====
+		// 数据契约：currentConfig['XHTTP模式']（stream-one/stream-up/packet-up）、currentConfig['XHTTP参数']、currentConfig['上下行分离']
+		// 与 xmux 一致：弹窗内点「保存」才写 currentConfig 并立即 POST /admin/config.json；主界面「保存配置」只同步模式下拉。
+		function isXhttpFeatureSupported() {
+			return !!(currentConfig && typeof currentConfig === 'object' && currentConfig['XHTTP模式'] !== undefined);
+		}
+
+		function 规范化Xhttp模式(v) {
+			const t = String(v === undefined || v === null ? '' : v).trim();
+			return XHTTP_MODE_VALUES.indexOf(t) >= 0 ? t : 'stream-one';
+		}
+
+		// 主界面下拉当前值（以 DOM 为准，因为用户可能改了模式还没保存）
+		function getXhttpSelectedMode() {
+			const sel = document.getElementById('xhttpMode');
+			return 规范化Xhttp模式(sel ? sel.value : (currentConfig ? currentConfig['XHTTP模式'] : 'stream-one'));
+		}
+
+		function isXhttpModeRowVisible() {
+			if (!isXhttpFeatureSupported()) return false;
+			const transportGroup = document.getElementById('transportGroup');
+			const transportSelect = document.getElementById('transport');
+			if (!transportGroup || !transportSelect) return false;
+			if (transportGroup.style.display === 'none') return false;
+			return transportSelect.value === 'xhttp';
+		}
+
+		function syncXhttpRowsVisibility() {
+			const row = document.getElementById('xhttpModeRow');
+			if (!row) return;
+			if (isXhttpModeRowVisible()) row.style.removeProperty('display');
+			else row.style.setProperty('display', 'none', 'important');
+		}
+
+		function syncXhttpRowsFromConfig() {
+			const sel = document.getElementById('xhttpMode');
+			if (sel && isXhttpFeatureSupported()) sel.value = 规范化Xhttp模式(currentConfig['XHTTP模式']);
+			syncXhttpRowsVisibility();
+		}
+
+		// 主界面切换模式：只改 DOM + 标记 config 已修改（由主「保存配置」落盘），若弹窗开着则同步其下拉
+		function handleXhttpModeChange(event) {
+			const sel = (event && event.target) ? event.target : document.getElementById('xhttpMode');
+			const modalSel = document.getElementById('xhttpModalMode');
+			if (modalSel && sel) modalSel.value = sel.value;
+			syncXhttpModeDependents();
+			markModified('config');
+		}
+
+		function handleXhttpModalModeChange() {
+			const modalSel = document.getElementById('xhttpModalMode');
+			const mainSel = document.getElementById('xhttpMode');
+			if (modalSel && mainSel) mainSel.value = modalSel.value;
+			syncXhttpModeDependents();
+			markModified('config');
+		}
+
+		// 模式相关的显隐/置灰：packet-up 专属参数、stream-up 专属参数、上下行分离（仅非 stream-one 可用）
+		function syncXhttpModeDependents() {
+			const mode = getXhttpSelectedMode();
+			const modalModeSel = document.getElementById('xhttpModalMode');
+			if (modalModeSel) modalModeSel.value = mode;
+			Object.keys(XHTTP_FIELD_META).forEach((key) => {
+				const meta = XHTTP_FIELD_META[key];
+				const field = document.getElementById(meta.fieldId);
+				if (!field || !meta.modes) return;
+				const applicable = meta.modes.indexOf(mode) >= 0;
+				field.classList.toggle('is-disabled', !applicable);
+				const p = field.querySelector('.xmux-field-desc');
+				if (p) p.style.opacity = applicable ? '' : '.6';
+			});
+			const scTitle = document.getElementById('xhttpScTitle');
+			if (scTitle) scTitle.textContent = mode === 'packet-up' ? '模式参数（packet-up 专属生效）' : (mode === 'stream-up' ? '模式参数（stream-up 专属生效）' : '模式参数（stream-one 不使用）');
+			const splitEnabled = document.getElementById('xhttpSplitEnabled');
+			const splitGrid = document.getElementById('xhttpSplitGrid');
+			const splitTitle = document.getElementById('xhttpSplitTitle');
+			const splitHint = document.getElementById('xhttpSplitHint');
+			const canSplit = mode !== 'stream-one';
+			if (splitEnabled) { splitEnabled.disabled = !canSplit; if (!canSplit) splitEnabled.checked = false; }
+			if (splitGrid) splitGrid.style.display = (canSplit && splitEnabled && splitEnabled.checked) ? '' : 'none';
+			if (splitTitle) splitTitle.style.opacity = canSplit ? '' : '.55';
+			if (splitHint) splitHint.textContent = canSplit
+				? '下行使用独立地址 / 端口 / TLS 参数（例如上行 TCP + TLS h2、下行 UDP + QUIC h3）。两个地址必须最终落到同一个 Worker（同一 Durable Object 命名空间）。'
+				: 'stream-one 为单请求双向流，无法分离上下行；请先把模式切到 stream-up 或 packet-up。';
+		}
+
+		function getXhttpParamConfig() {
+			if (!currentConfig || typeof currentConfig['XHTTP参数'] !== 'object' || !currentConfig['XHTTP参数']) return null;
+			return currentConfig['XHTTP参数'];
+		}
+		function getXhttpSplitConfig() {
+			if (!currentConfig || typeof currentConfig['上下行分离'] !== 'object' || !currentConfig['上下行分离']) return null;
+			return currentConfig['上下行分离'];
+		}
+
+		// 解析「整数或 min-max 范围」；返回 {ok, value, message}
+		function parseXhttpRangeValue(rawValue, key) {
+			const meta = XHTTP_FIELD_META[key];
+			if (!meta) return { ok: false, message: '未知字段' };
+			const text = String(rawValue === null || rawValue === undefined ? '' : rawValue).trim();
+			if (!text) return { ok: true, value: '' };
+			const lo = meta.min === undefined ? 0 : meta.min, hi = meta.max === undefined ? 2147483647 : meta.max;
+			const checkNum = (n) => {
+				if (!Number.isFinite(n)) return '不是有效数字';
+				if (!meta.allowNegative && n < 0) return '不能填负数';
+				if (n < lo || n > hi) return `超出允许范围（${lo} ~ ${hi}）`;
+				return '';
+			};
+			if (/^[+-]?\d+$/.test(text)) {
+				const n = parseInt(text, 10);
+				const err = checkNum(n);
+				if (err) return { ok: false, message: err };
+				return { ok: true, value: meta.kind === 'int' ? n : String(n) };
+			}
+			if (meta.kind === 'int') return { ok: false, message: '只支持整数，不支持范围' };
+			const m = text.match(/^(-?\d+)\s*-\s*(-?\d+)$/);
+			if (!m) return { ok: false, message: '请填整数或范围，如 16-32' };
+			const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+			const ea = checkNum(a), eb = checkNum(b);
+			if (ea || eb) return { ok: false, message: ea || eb };
+			if (b < a) return { ok: false, message: '范围结束值需不小于起始值' };
+			return { ok: true, value: a === b ? String(a) : `${a}-${b}` };
+		}
+
+		function parseXhttpHostValue(rawValue, key) {
+			const text = String(rawValue === null || rawValue === undefined ? '' : rawValue).trim();
+			if (!text) return { ok: true, value: '' };
+			if (/\s/.test(text)) return { ok: false, message: '不能包含空白字符' };
+			if (/[\/?#@]/.test(text) && key !== 'downAddress') return { ok: false, message: '只填主机名，不要带路径/协议' };
+			if (key === 'downAddress' && /^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
+				// 允许填完整 URL 形式：只取 hostname 部分
+				try { const u = new URL(text); return { ok: true, value: u.hostname }; } catch (e) { return { ok: false, message: '地址格式不正确' }; }
+			}
+			if (/^\[.*\]$/.test(text)) {
+				const inner = text.slice(1, -1);
+				if (!/^[0-9a-fA-F:]+$/.test(inner)) return { ok: false, message: 'IPv6 地址格式不正确' };
+				return { ok: true, value: inner };
+			}
+			if (/^[0-9a-fA-F:]+$/.test(text) && text.indexOf(':') >= 0) return { ok: true, value: text };
+			if (text.length > 253) return { ok: false, message: '主机名过长' };
+			if (!/^[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?$/.test(text) && !/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$/.test(text)) return { ok: false, message: '不是有效的主机名 / IP' };
+			return { ok: true, value: text };
+		}
+
+		function parseXhttpPortValue(rawValue) {
+			const text = String(rawValue === null || rawValue === undefined ? '' : rawValue).trim();
+			if (!text) return { ok: true, value: 0 };
+			if (!/^\d+$/.test(text)) return { ok: false, message: '端口只能是 0~65535 的整数' };
+			const n = parseInt(text, 10);
+			if (n < 0 || n > 65535) return { ok: false, message: '端口范围 0~65535' };
+			return { ok: true, value: n };
+		}
+
+		function setXhttpFieldError(fieldId, errorId, message, inputId) {
+			const field = fieldId ? document.getElementById(fieldId) : null;
+			const errorEl = errorId ? document.getElementById(errorId) : null;
+			const input = inputId ? document.getElementById(inputId) : null;
+			if (field) field.classList.toggle('is-invalid', !!message);
+			if (input) { if (message) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); }
+			if (errorEl) errorEl.textContent = message || '';
+		}
+
+		// 弹窗表单 → 从 currentConfig 回填
+		function fillXhttpFormFromConfig() {
+			const p = getXhttpParamConfig();
+			const s = getXhttpSplitConfig();
+			const vals = Object.assign({}, XHTTP_PARAM_DEFAULTS, p || {});
+			Object.keys(XHTTP_FIELD_META).forEach((key) => {
+				const meta = XHTTP_FIELD_META[key];
+				setXhttpFieldError(meta.fieldId, meta.errorId, '', meta.inputId);
+				const input = document.getElementById(meta.inputId);
+				if (!input) return;
+				if (meta.kind === 'toggle') input.checked = !!vals[key];
+				else input.value = (vals[key] === undefined || vals[key] === null) ? '' : String(vals[key]);
+			});
+			const sv = Object.assign({}, XHTTP_SPLIT_DEFAULTS, s || {});
+			document.getElementById('xhttpSplitEnabled').checked = !!sv.启用;
+			setXhttpFieldError(XHTTP_SPLIT_META.downAddress.fieldId, XHTTP_SPLIT_META.downAddress.errorId, '', XHTTP_SPLIT_META.downAddress.inputId);
+			document.getElementById('xhttpDownAddress').value = String(sv.下行地址 || '');
+			document.getElementById('xhttpDownPort').value = Number(sv.下行端口) > 0 ? String(sv.下行端口) : '';
+			document.getElementById('xhttpDownSni').value = String(sv.下行SNI || '');
+			document.getElementById('xhttpDownHost').value = String(sv.下行Host || '');
+			document.getElementById('xhttpDownAlpn').value = String(sv.下行ALPN === undefined || sv.下行ALPN === null ? 'h3' : sv.下行ALPN);
+			document.getElementById('xhttpDownFp').value = String(sv.下行TLS指纹 || 'chrome');
+			document.getElementById('xhttpModalMode').value = getXhttpSelectedMode();
+			syncXhttpModeDependents();
+		}
+
+		function openXhttpModal() {
+			const modal = document.getElementById('xhttpModal');
+			if (!modal) return;
+			if (!isXhttpFeatureSupported()) {
+				showToast('😢 当前后端版本不支持 XHTTP 模式设置，请先部署新版 Worker', 'error');
+				return;
+			}
+			fillXhttpFormFromConfig();
+			modal.classList.add('show');
+		}
+
+		// 取消/遮罩/×：不写任何字段，还原表单为 currentConfig 的当前值（主下拉也还原为已保存的模式）
+		function closeXhttpModal(event) {
+			if (event && event.target && event.target.id !== 'xhttpModal') return;
+			const modal = document.getElementById('xhttpModal');
+			if (!modal) return;
+			modal.classList.remove('show');
+			// 取消时丢弃弹窗里改过但未保存的模式：主下拉回到 currentConfig 的值
+			if (isXhttpFeatureSupported()) {
+				const sel = document.getElementById('xhttpMode');
+				if (sel) sel.value = 规范化Xhttp模式(currentConfig['XHTTP模式']);
+			}
+			fillXhttpFormFromConfig();
+		}
+
+		function handleXhttpFieldInput(event, key) {
+			const input = event && event.target ? event.target : null;
+			if (!input) return;
+			if (input.type === 'checkbox') return;
+			const splitMeta = XHTTP_SPLIT_META[key];
+			if (splitMeta) {
+				// 上下行分离的输入框：输入过程中只清错误，提交时再校验
+				setXhttpFieldError(splitMeta.fieldId, splitMeta.errorId, '', splitMeta.inputId);
+				return;
+			}
+			const meta = XHTTP_FIELD_META[key];
+			if (!meta) return;
+			const parsed = parseXhttpRangeValue(input.value, key);
+			if (parsed.ok) setXhttpFieldError(meta.fieldId, meta.errorId, '', meta.inputId);
+		}
+
+		// change：合法则规范化（" 16 - 32 " → "16-32"；空 → 默认值），非法则标红提示、保留原文
+		function handleXhttpFieldCommit(event, key) {
+			const input = event && event.target ? event.target : null;
+			const splitMeta = XHTTP_SPLIT_META[key];
+			if (splitMeta) {
+				if (!input) return;
+				if (splitMeta.kind === 'host') {
+					const parsed = parseXhttpHostValue(input.value, key);
+					setXhttpFieldError(splitMeta.fieldId, splitMeta.errorId, parsed.ok ? '' : parsed.message, splitMeta.inputId);
+					if (parsed.ok) input.value = parsed.value.replace(/^\[|\]$/g, '');
+					return;
+				}
+				if (splitMeta.kind === 'port') {
+					const parsed = parseXhttpPortValue(input.value);
+					setXhttpFieldError(splitMeta.fieldId, splitMeta.errorId, parsed.ok ? '' : parsed.message, splitMeta.inputId);
+					if (parsed.ok) input.value = parsed.value > 0 ? String(parsed.value) : '';
+					return;
+				}
+				return;
+			}
+			const meta = XHTTP_FIELD_META[key];
+			if (!input || !meta) return;
+			const parsed = parseXhttpRangeValue(input.value, key);
+			if (!parsed.ok) {
+				setXhttpFieldError(meta.fieldId, meta.errorId, parsed.message, meta.inputId);
+				return;
+			}
+			setXhttpFieldError(meta.fieldId, meta.errorId, '', meta.inputId);
+			input.value = parsed.value === '' ? String(XHTTP_PARAM_DEFAULTS[key]) : String(parsed.value);
+		}
+
+		function handleXhttpFieldToggle(event, key) {
+			const input = event && event.target ? event.target : null;
+			if (!input) return;
+			if (key === 'splitEnabled') {
+				syncXhttpModeDependents();
+				return;
+			}
+			if (key === 'downAddress' || key === 'downHost' || key === 'downSni') return;
+			// noGRPCHeader / noSSEHeader / downAlpn / downFp：无即时校验
+		}
+
+		function setXhttpButtonsBusy(busy) {
+			['xhttpResetBtn', 'xhttpCancelBtn', 'xhttpSaveBtn'].forEach((id) => {
+				const button = document.getElementById(id);
+				if (button) button.disabled = !!busy;
+			});
+		}
+
+		// 收集并校验弹窗表单 → { params, split, firstInvalid }
+		function collectXhttpForm() {
+			const params = {};
+			const split = {};
+			let firstInvalid = null;
+			const focusEl = (id) => { if (!firstInvalid) firstInvalid = id; };
+			Object.keys(XHTTP_FIELD_META).forEach((key) => {
+				const meta = XHTTP_FIELD_META[key];
+				const input = document.getElementById(meta.inputId);
+				if (meta.kind === 'toggle') {
+					params[key] = !!(input && input.checked);
+					return;
+				}
+				const parsed = parseXhttpRangeValue(input ? input.value : '', key);
+				if (!parsed.ok) {
+					setXhttpFieldError(meta.fieldId, meta.errorId, parsed.message, meta.inputId);
+					focusEl(meta.inputId);
+					return;
+				}
+				setXhttpFieldError(meta.fieldId, meta.errorId, '', meta.inputId);
+				params[key] = parsed.value === '' ? (meta.kind === 'int' ? XHTTP_PARAM_DEFAULTS[key] : String(XHTTP_PARAM_DEFAULTS[key])) : parsed.value;
+			});
+			// 上下行分离
+			const enabled = !!(document.getElementById('xhttpSplitEnabled') || {}).checked;
+			split.启用 = enabled;
+			for (const key of ['downAddress', 'downSni', 'downHost']) {
+				const meta = XHTTP_SPLIT_META[key];
+				const input = document.getElementById(meta.inputId);
+				const parsed = parseXhttpHostValue(input ? input.value : '', key);
+				if (!parsed.ok) {
+					setXhttpFieldError(meta.fieldId, meta.errorId, parsed.message, meta.inputId);
+					focusEl(meta.inputId);
+					continue;
+				}
+				setXhttpFieldError(meta.fieldId, meta.errorId, '', meta.inputId);
+				split[meta.configKey] = parsed.value;
+			}
+			const portMeta = XHTTP_SPLIT_META.downPort;
+			const portParsed = parseXhttpPortValue(document.getElementById(portMeta.inputId) ? document.getElementById(portMeta.inputId).value : '');
+			if (!portParsed.ok) {
+				setXhttpFieldError(portMeta.fieldId, portMeta.errorId, portParsed.message, portMeta.inputId);
+				focusEl(portMeta.inputId);
+			} else {
+				setXhttpFieldError(portMeta.fieldId, portMeta.errorId, '', portMeta.inputId);
+				split.下行端口 = portParsed.value;
+			}
+			const alpnSel = document.getElementById('xhttpDownAlpn');
+			split.下行ALPN = alpnSel ? String(alpnSel.value || '') : 'h3';
+			const fpSel = document.getElementById('xhttpDownFp');
+			split.下行TLS指纹 = fpSel ? String(fpSel.value || 'chrome') : 'chrome';
+			// 下行路径：沿用节点 PATH（由后端在生成 extra 时取 配置.PATH），这里保留原值不覆盖
+			const prev = getXhttpSplitConfig();
+			split.下行路径 = (prev && typeof prev.下行路径 === 'string') ? prev.下行路径 : '';
+			return { params, split, enabled, firstInvalid };
+		}
+
+		// 保存：校验 → 写 currentConfig → 立即 POST 整个配置；失败回滚并保持弹窗打开
+		async function saveXhttpSettings() {
+			if (xhttpSaving) return;
+			if (!isXhttpFeatureSupported()) { showToast('😢 当前后端版本不支持 XHTTP 模式设置', 'error'); return; }
+			const { params, split, enabled, firstInvalid } = collectXhttpForm();
+			if (firstInvalid) {
+				showToast('😢 有参数格式不正确，请检查标红的输入框', 'error');
+				const el = document.getElementById(firstInvalid);
+				if (el) el.focus();
+				return;
+			}
+			let mode = getXhttpSelectedMode();
+			let notes = [];
+			if (enabled && mode === 'stream-one') {
+				mode = 'stream-up';
+				notes.push('上下行分离需要 stream-up / packet-up，已自动切换为 stream-up');
+				const mainSel = document.getElementById('xhttpMode');
+				if (mainSel) mainSel.value = mode;
+			}
+			if ((mode === 'stream-up' || mode === 'packet-up') && !enabled) notes.push('未启用上下行分离，下行将沿用节点地址');
+			const prevMode = currentConfig['XHTTP模式'];
+			const prevParams = JSON.parse(JSON.stringify(currentConfig['XHTTP参数'] || {}));
+			const prevSplit = JSON.parse(JSON.stringify(currentConfig['上下行分离'] || {}));
+			xhttpSaving = true;
+			setXhttpButtonsBusy(true);
+			// 传输协议此刻可能只改在 DOM 里（模块尚未保存）：与 saveXmuxSettings 同语义先回写一次，
+			// 否则会出现「传输协议=ws 却保存了 XHTTP 模式/参数」这种服务端不会生效的自相矛盾配置
+			const hasTransportField = currentConfig['传输协议'] !== undefined;
+			const transportGroupEl = document.getElementById('transportGroup');
+			const transportSelectEl = document.getElementById('transport');
+			const prevTransport = hasTransportField ? currentConfig['传输协议'] : undefined;
+			let transportSynced = false;
+			if (hasTransportField && transportGroupEl && transportGroupEl.style.display !== 'none' && transportSelectEl) {
+				currentConfig['传输协议'] = transportSelectEl.value;
+				transportSynced = true;
+			}
+			currentConfig['XHTTP模式'] = mode;
+			currentConfig['XHTTP参数'] = Object.assign({}, prevParams, params);
+			currentConfig['上下行分离'] = split;
+			try {
+				const response = await fetch('/admin/config.json', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache', 'Expires': '0' },
+					body: JSON.stringify(currentConfig)
+				});
+				if (!response.ok) {
+					let errMsg = '保存失败';
+					try { const eb = await response.json(); if (eb && eb.error) errMsg = eb.error; } catch (_) { }
+					throw new Error(errMsg);
+				}
+				originalConfig['XHTTP模式'] = mode;
+				originalConfig['XHTTP参数'] = JSON.parse(JSON.stringify(currentConfig['XHTTP参数']));
+				originalConfig['上下行分离'] = JSON.parse(JSON.stringify(split));
+				// 传输协议若已随本次保存同步，基准也跟着更新，避免之后点模块「取消」把它回滚
+				if (transportSynced) originalConfig['传输协议'] = currentConfig['传输协议'];
+				const modal = document.getElementById('xhttpModal');
+				if (modal) modal.classList.remove('show');
+				modifiedSections.delete('config');
+				updateButtonStates();
+				showToast('✅ XHTTP 设置已保存，请更新订阅，才能获取最新节点内容！' + (notes.length ? '（' + notes.join('；') + '）' : ''), 'success');
+			} catch (error) {
+				currentConfig['XHTTP模式'] = prevMode;
+				currentConfig['XHTTP参数'] = prevParams;
+				currentConfig['上下行分离'] = prevSplit;
+				if (transportSynced) {
+					if (prevTransport === undefined) delete currentConfig['传输协议'];
+					else currentConfig['传输协议'] = prevTransport;
+					const transSel = document.getElementById('transport');
+					if (transSel && prevTransport !== undefined) transSel.value = prevTransport;
+				}
+				const mainSel = document.getElementById('xhttpMode');
+				if (mainSel) mainSel.value = 规范化Xhttp模式(prevMode);
+				fillXhttpFormFromConfig();
+				showToast('😢 ' + error.message + '，请检测网络环境，或关闭代理后再试！', 'error');
+			} finally {
+				xhttpSaving = false;
+				setXhttpButtonsBusy(false);
+			}
+		}
+
+		// 还原默认参数：只把默认值填进表单，不落盘
+		function resetXhttpDefaults() {
+			if (xhttpSaving) return;
+			Object.keys(XHTTP_FIELD_META).forEach((key) => {
+				const meta = XHTTP_FIELD_META[key];
+				setXhttpFieldError(meta.fieldId, meta.errorId, '', meta.inputId);
+				const input = document.getElementById(meta.inputId);
+				if (!input) return;
+				if (meta.kind === 'toggle') input.checked = !!XHTTP_PARAM_DEFAULTS[key];
+				else input.value = String(XHTTP_PARAM_DEFAULTS[key]);
+			});
+			document.getElementById('xhttpSplitEnabled').checked = XHTTP_SPLIT_DEFAULTS.启用;
+			document.getElementById('xhttpDownAddress').value = '';
+			document.getElementById('xhttpDownPort').value = '';
+			document.getElementById('xhttpDownSni').value = '';
+			document.getElementById('xhttpDownHost').value = '';
+			document.getElementById('xhttpDownAlpn').value = XHTTP_SPLIT_DEFAULTS.下行ALPN;
+			document.getElementById('xhttpDownFp').value = XHTTP_SPLIT_DEFAULTS.下行TLS指纹;
+			setXhttpFieldError(XHTTP_SPLIT_META.downAddress.fieldId, XHTTP_SPLIT_META.downAddress.errorId, '', XHTTP_SPLIT_META.downAddress.inputId);
+			setXhttpFieldError(XHTTP_SPLIT_META.downPort.fieldId, XHTTP_SPLIT_META.downPort.errorId, '', XHTTP_SPLIT_META.downPort.inputId);
+			setXhttpFieldError(XHTTP_SPLIT_META.downSni.fieldId, XHTTP_SPLIT_META.downSni.errorId, '', XHTTP_SPLIT_META.downSni.inputId);
+			setXhttpFieldError(XHTTP_SPLIT_META.downHost.fieldId, XHTTP_SPLIT_META.downHost.errorId, '', XHTTP_SPLIT_META.downHost.inputId);
+			document.getElementById('xhttpModalMode').value = 'stream-one';
+			const mainSel = document.getElementById('xhttpMode');
+			if (mainSel) mainSel.value = 'stream-one';
+			syncXhttpModeDependents();
+			showToast('已填入默认参数，点击「保存」后才会生效', 'info');
+		}
+
 		// ============ HOSTS 编辑模态框（节点域名管理）相关函数 ============
 		// 数据契约保持不变：始终读写 currentConfig.HOSTS（字符串数组），#nodeHost 用「、」拼接显示。
 		// 本弹窗只改内存里的 currentConfig，真正落盘仍由页面「保存配置」完成，所以主按钮文案是「确定」。
@@ -34612,6 +35445,12 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			if (currentConfig['gRPC模式'] !== undefined) {
 				currentConfig['传输协议'] = document.getElementById('transport').value;
 				currentConfig['gRPC模式'] = document.getElementById('grpcMode').value || 'gun';
+			}
+			// 保存 XHTTP 模式（仅当后端字段存在时写入；XHTTP参数/上下行分离只由 XHTTP 弹窗的「保存」写入，与 xmux 参数只由弹窗保存一致）
+			if (isXhttpFeatureSupported()) {
+				const xhttpModeSel = document.getElementById('xhttpMode');
+				const transportGroupNow = document.getElementById('transportGroup');
+				if (xhttpModeSel && transportGroupNow && transportGroupNow.style.display !== 'none') currentConfig['XHTTP模式'] = 规范化Xhttp模式(xhttpModeSel.value);
 			}
 			if (currentConfig['gRPCUserAgent'] !== undefined) {
 				const grpcUserAgentInput = document.getElementById('grpcUserAgent');
