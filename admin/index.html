@@ -11939,6 +11939,22 @@
 			background: var(--cf-cyan);
 		}
 
+		#cfUsageModule .cf-do-meter i.cf-kv-read {
+			background: var(--cf-green);
+		}
+
+		#cfUsageModule .cf-do-meter i.cf-kv-write {
+			background: var(--cf-blue);
+		}
+
+		#cfUsageModule .cf-do-meter i.cf-kv-del {
+			background: var(--cf-cyan);
+		}
+
+		#cfUsageModule .cf-do-meter i.cf-kv-stor {
+			background: var(--cf-violet);
+		}
+
 		#cfUsageModule .cf-do-meter i.is-warn {
 			background: var(--cf-amber);
 		}
@@ -19049,6 +19065,47 @@
 								<span class="cf-do-chip" id="cfDoRange30d">近 30 天 —</span>
 							</div>
 							<p class="cf-do-note" id="cfDoNote"></p>
+						</div>
+						<!-- Workers KV 用量（读取/写入/删除/列表/存储），后端 resources.kv；旧后端或 UsageAPI 无该字段时自动隐藏 -->
+						<div class="cf-do-block" id="cfKvBlock" style="display: none;">
+							<div class="cf-do-head">
+								<span class="cf-do-title">Workers KV 用量</span>
+								<span class="cf-do-tag" id="cfKvTag">免费档 · 日额度（UTC 00:00 重置）</span>
+							</div>
+							<div class="cf-lhead cf-do-lhead">
+								<span>指标</span><span>已用 / 日额度</span><span>剩余</span><span>占配额</span>
+							</div>
+							<ul class="cf-ledger cf-do-ledger">
+								<li>
+									<span class="k"><i style="background: var(--cf-green)"></i>KV 读取 <small>get / getWithMetadata 等</small></span>
+									<span class="v" id="cfKvReadUsed">—</span>
+									<span class="s" id="cfKvReadLeft">—</span>
+									<span class="q" id="cfKvReadPct">—</span>
+								</li>
+								<li>
+									<span class="k"><i style="background: var(--cf-blue)"></i>KV 写入 <small>put / 批量写</small></span>
+									<span class="v" id="cfKvWriteUsed">—</span>
+									<span class="s" id="cfKvWriteLeft">—</span>
+									<span class="q" id="cfKvWritePct">—</span>
+								</li>
+								<li>
+									<span class="k"><i style="background: var(--cf-cyan)"></i>KV 删除 / 列表 <small>delete / list</small></span>
+									<span class="v" id="cfKvDelUsed">—</span>
+									<span class="s" id="cfKvDelLeft">—</span>
+									<span class="q" id="cfKvDelPct">—</span>
+								</li>
+								<li>
+									<span class="k"><i style="background: var(--cf-violet)"></i>KV 存储 <small>keyCount / byteCount 快照</small></span>
+									<span class="v" id="cfKvStorUsed">—</span>
+									<span class="s" id="cfKvStorLeft">—</span>
+									<span class="q" id="cfKvStorPct">—</span>
+								</li>
+							</ul>
+							<div class="cf-do-meter" aria-hidden="true"><i class="cf-kv-read" id="cfKvReadBar"></i></div>
+							<div class="cf-do-meter" aria-hidden="true"><i class="cf-kv-write" id="cfKvWriteBar"></i></div>
+							<div class="cf-do-meter" aria-hidden="true"><i class="cf-kv-del" id="cfKvDelBar"></i></div>
+							<div class="cf-do-meter" aria-hidden="true"><i class="cf-kv-stor" id="cfKvStorBar"></i></div>
+							<p class="cf-do-note" id="cfKvNote"></p>
 						</div>
 						<!-- 重置信息条 -->
 						<div class="cf-reset">
@@ -30901,6 +30958,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			}
 			setText('cfUpdatedAt', '更新于 ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }));
 			updateCFDoUsageDisplay(cfUsage);
+			updateCFKvUsageDisplay(cfUsage);
 		}
 
 		// Durable Objects 用量显示：cfUsage.durableObjects 由后端 getCloudflareUsage 返回
@@ -31000,6 +31058,75 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 					}
 				}
 				note.textContent = 文案;
+			}
+		}
+
+		// Workers KV 用量显示：cfUsage.resources.kv 由后端 getCloudflareUsage 返回
+		// { available, reads, readsLimit, writes, writesLimit, deletes, deletesLimit, lists, listsLimit, operations, storageBytes, storageLimitBytes, keys, namespaces, period, error? }
+		// 旧后端 / UsageAPI 无该字段 → 整块隐藏；available=false → 数值显示「—」并给出原因
+		function updateCFKvUsageDisplay(cfUsage) {
+			const block = document.getElementById('cfKvBlock');
+			if (!block) return;
+			const kv = cfUsage && cfUsage.resources && cfUsage.resources.kv;
+			if (!kv || typeof kv !== 'object') {
+				block.style.display = 'none';
+				return;
+			}
+			block.style.display = '';
+			const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+			const setBar = (id, pct, state) => {
+				const el = document.getElementById(id);
+				if (!el) return;
+				el.style.width = Math.min(100, Math.max(0, pct)) + '%';
+				el.classList.toggle('is-warn', state === 'warn');
+				el.classList.toggle('is-danger', state === 'danger');
+			};
+			const stateOf = (pct) => pct >= 90 ? 'danger' : pct >= 70 ? 'warn' : 'ok';
+			const note = document.getElementById('cfKvNote');
+			const tag = document.getElementById('cfKvTag');
+			if (kv.available === false) {
+				['cfKvReadUsed', 'cfKvReadLeft', 'cfKvReadPct', 'cfKvWriteUsed', 'cfKvWriteLeft', 'cfKvWritePct', 'cfKvDelUsed', 'cfKvDelLeft', 'cfKvDelPct', 'cfKvStorUsed', 'cfKvStorLeft', 'cfKvStorPct'].forEach(id => setText(id, '—'));
+				['cfKvReadBar', 'cfKvWriteBar', 'cfKvDelBar', 'cfKvStorBar'].forEach(id => setBar(id, 0, 'ok'));
+				if (tag) tag.textContent = '不可用';
+				if (note) {
+					note.className = 'cf-do-note is-error';
+					note.textContent = '当前凭证无法读取 Workers KV 用量' + (kv.error ? '（' + String(kv.error).slice(0, 120) + '）' : '') + '；请确认 API Token 具备 Account Analytics 读取权限，或稍后重试。';
+				}
+				return;
+			}
+			if (tag) tag.textContent = '免费档 · 日额度（UTC 00:00 重置）';
+			const fmt = n => Number(n).toLocaleString('en-US');
+			const fmt1 = n => Number(n).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+			const fmtBytes = (bytes) => {
+				bytes = Number(bytes) || 0;
+				if (bytes >= 1024 * 1024 * 1024) return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+				if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+				if (bytes >= 1024) return (bytes / 1024).toFixed(2) + ' KB';
+				return bytes.toLocaleString('en-US') + ' B';
+			};
+			const row = (prefix, used, limit, fmtUsed) => {
+				used = Math.max(0, Number(used) || 0);
+				limit = Math.max(1, Number(limit) || 1);
+				const pct = Math.max(0, (used / limit) * 100);
+				const left = Math.max(limit - used, 0);
+				const state = stateOf(pct);
+				setText('cfKv' + prefix + 'Used', fmtUsed(used) + ' / ' + fmtUsed(limit));
+				setText('cfKv' + prefix + 'Left', fmtUsed(left));
+				setText('cfKv' + prefix + 'Pct', pct.toFixed(2) + '%');
+				setBar('cfKv' + prefix + 'Bar', pct, state);
+				return pct;
+			};
+			const readPct = row('Read', kv.reads, kv.readsLimit || 100000, fmt);
+			const writePct = row('Write', kv.writes, kv.writesLimit || 1000, fmt);
+			const delUsed = (Number(kv.deletes) || 0) + (Number(kv.lists) || 0);
+			const delLimit = (Number(kv.deletesLimit) || 1000) + (Number(kv.listsLimit) || 1000);
+			const delPct = row('Del', delUsed, delLimit, fmt);
+			const storPct = row('Stor', kv.storageBytes, kv.storageLimitBytes || 1073741824, fmtBytes);
+			if (note) {
+				note.className = 'cf-do-note';
+				const 最高 = Math.max(readPct, writePct, delPct, storPct);
+				const 状态词 = 最高 >= 90 ? '逼近上限' : 最高 >= 70 ? '偏紧' : '轻载';
+				note.textContent = `状态：${状态词} · 今日 KV 操作合计 ${fmt(kv.operations || 0)} 次（读 ${fmt(kv.reads || 0)} · 写 ${fmt(kv.writes || 0)} · 删除 ${fmt(kv.deletes || 0)} · 列表 ${fmt(kv.lists || 0)}）· 存储 ${fmtBytes(kv.storageBytes || 0)}（${fmt(kv.keys || 0)} 个键，${fmt(kv.namespaces || 0)} 个命名空间）· 免费档：读 ${fmt(kv.readsLimit || 100000)}/日，写/删/列各 ${fmt(kv.writesLimit || 1000)}/日，存储 ${fmtBytes(kv.storageLimitBytes || 1073741824)}，UTC 00:00 重置，账号下全部命名空间共享。`;
 			}
 		}
 
