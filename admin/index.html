@@ -30963,6 +30963,9 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			const 最高 = Math.max(reqPct, durPct);
 			const 状态词 = 最高 >= 90 ? '逼近上限' : 最高 >= 70 ? '偏紧' : '轻载';
 			// 其他时间范围：DO 指标按小时落库且有延迟（实测 UTC 当日数据要过数小时才出现），今日为 0 时用近 7 天 / 昨日 / 最近有数据的小时兜底展示
+			// 数据源兼容：
+			//   - 内置 getCloudflareUsage / 新版 UsagePanel（多账号 UsageAPI）：ranges 含 today/yesterday/last24h/last7d/last30d
+			//   - 旧版 UsagePanel（仅 resources.do 今日值，后端归一化为 durableObjects 但无 ranges）：隐藏整行 chips，只显示今日两条进度条
 			const R = doUsage.ranges;
 			const rangesEl = document.getElementById('cfDoRanges');
 			const fmtRange = (r) => r ? (fmt(Math.round(Number(r.requests) || 0)) + ' 次 · ' + fmt1(Number(r.durationGBs) || 0) + ' GB-s') : '—';
@@ -30981,7 +30984,9 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				note.className = 'cf-do-note';
 				let 文案 = `状态：${状态词} · 今日 DO 活跃时长折算约 ${fmt1(活跃小时)} 小时（按 128MB × 0.128 GB-s/s）· 请求数含上行 POST、下行 GET、会话 RPC 等；额度为免费档每日上限，UTC 00:00 重置，账号下全部 DO 共享。`;
 				const 今日零 = req === 0 && dur === 0;
-				if (今日零 && R) {
+				if (今日零 && !R) {
+					文案 += ' 数据源未提供按小时明细（仅有今日汇总），无法展示昨日 / 近 7 天 / 近 30 天范围。';
+				} else if (今日零 && R) {
 					const 近7 = R.last7d || { requests: 0, durationGBs: 0 };
 					if (Number(近7.requests) > 0 || Number(近7.durationGBs) > 0) {
 						文案 += ` 今日（UTC 00:00 起）暂无 DO 数据：Cloudflare 的 DO 指标按小时落库且有延迟，并非未产生用量；近 7 天实际为 ${fmtRange(近7)}`;
