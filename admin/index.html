@@ -11971,6 +11971,42 @@
 			color: var(--cf-ink-2);
 		}
 
+		#cfUsageModule .cf-do-ranges {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 8px;
+			margin-top: 10px;
+		}
+
+		#cfUsageModule .cf-do-ranges-label {
+			font-size: 11.5px;
+			color: var(--cf-ink-2);
+			margin-right: 2px;
+		}
+
+		#cfUsageModule .cf-do-chip {
+			font-size: 11.5px;
+			line-height: 1.5;
+			padding: 3px 9px;
+			border-radius: 999px;
+			border: 1px solid var(--cf-line);
+			background: var(--cf-surface);
+			color: var(--cf-ink);
+			font-variant-numeric: tabular-nums;
+			font-feature-settings: "tnum";
+			white-space: nowrap;
+		}
+
+		#cfUsageModule .cf-do-chip b {
+			font-weight: 650;
+		}
+
+		#cfUsageModule .cf-do-chip.is-stale {
+			border-color: rgba(217, 119, 6, 0.4);
+			background: rgba(217, 119, 6, 0.08);
+		}
+
 		/* 重置信息条 */
 		#cfUsageModule .cf-reset {
 			margin-top: 16px;
@@ -19006,6 +19042,12 @@
 							</ul>
 							<div class="cf-do-meter" aria-hidden="true"><i class="cf-do-req" id="cfDoReqBar"></i></div>
 							<div class="cf-do-meter" aria-hidden="true"><i class="cf-do-dur" id="cfDoDurBar"></i></div>
+							<div class="cf-do-ranges" id="cfDoRanges">
+								<span class="cf-do-ranges-label">其他时间范围</span>
+								<span class="cf-do-chip" id="cfDoRangeYesterday">昨日 —</span>
+								<span class="cf-do-chip" id="cfDoRange7d">近 7 天 —</span>
+								<span class="cf-do-chip" id="cfDoRange30d">近 30 天 —</span>
+							</div>
 							<p class="cf-do-note" id="cfDoNote"></p>
 						</div>
 						<!-- 重置信息条 -->
@@ -30887,6 +30929,8 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				['cfDoReqUsed', 'cfDoReqLeft', 'cfDoReqPct', 'cfDoDurUsed', 'cfDoDurLeft', 'cfDoDurPct'].forEach(id => setText(id, '—'));
 				setBar('cfDoReqBar', 0, 'ok');
 				setBar('cfDoDurBar', 0, 'ok');
+				const rangesEl = document.getElementById('cfDoRanges');
+				if (rangesEl) rangesEl.style.display = 'none';
 				if (note) {
 					note.className = 'cf-do-note is-error';
 					note.textContent = '当前凭证无法读取 Durable Objects 用量' + (doUsage.error ? '（' + String(doUsage.error).slice(0, 120) + '）' : '') + '；请确认 API Token 具备 Account Analytics 读取权限，或稍后重试。';
@@ -30918,9 +30962,39 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			const 活跃小时 = (dur / 0.128) / 3600;
 			const 最高 = Math.max(reqPct, durPct);
 			const 状态词 = 最高 >= 90 ? '逼近上限' : 最高 >= 70 ? '偏紧' : '轻载';
+			// 其他时间范围：DO 指标按小时落库且有延迟（实测 UTC 当日数据要过数小时才出现），今日为 0 时用近 7 天 / 昨日 / 最近有数据的小时兜底展示
+			const R = doUsage.ranges;
+			const rangesEl = document.getElementById('cfDoRanges');
+			const fmtRange = (r) => r ? (fmt(Math.round(Number(r.requests) || 0)) + ' 次 · ' + fmt1(Number(r.durationGBs) || 0) + ' GB-s') : '—';
+			if (rangesEl && R && typeof R === 'object') {
+				rangesEl.style.display = '';
+				setText('cfDoRangeYesterday', '昨日 ' + fmtRange(R.yesterday));
+				setText('cfDoRange7d', '近 7 天 ' + fmtRange(R.last7d));
+				setText('cfDoRange30d', '近 30 天 ' + fmtRange(R.last30d));
+				const 有近7天 = R.last7d && (Number(R.last7d.requests) > 0 || Number(R.last7d.durationGBs) > 0);
+				const chip7 = document.getElementById('cfDoRange7d');
+				if (chip7) chip7.classList.toggle('is-stale', req === 0 && dur === 0 && !!有近7天);
+			} else if (rangesEl) {
+				rangesEl.style.display = 'none';
+			}
 			if (note) {
 				note.className = 'cf-do-note';
-				note.textContent = `状态：${状态词} · 今日 DO 活跃时长折算约 ${fmt1(活跃小时)} 小时（按 128MB × 0.128 GB-s/s）· 请求数含上行 POST、下行 GET、会话 RPC 等；额度为免费档每日上限，UTC 00:00 重置，账号下全部 DO 共享。`;
+				let 文案 = `状态：${状态词} · 今日 DO 活跃时长折算约 ${fmt1(活跃小时)} 小时（按 128MB × 0.128 GB-s/s）· 请求数含上行 POST、下行 GET、会话 RPC 等；额度为免费档每日上限，UTC 00:00 重置，账号下全部 DO 共享。`;
+				const 今日零 = req === 0 && dur === 0;
+				if (今日零 && R) {
+					const 近7 = R.last7d || { requests: 0, durationGBs: 0 };
+					if (Number(近7.requests) > 0 || Number(近7.durationGBs) > 0) {
+						文案 += ` 今日（UTC 00:00 起）暂无 DO 数据：Cloudflare 的 DO 指标按小时落库且有延迟，并非未产生用量；近 7 天实际为 ${fmtRange(近7)}`;
+						if (doUsage.latest && doUsage.latest.hour) {
+							const 最近时 = new Date(doUsage.latest.hour);
+							文案 += `，最近有记录的小时 ${String(最近时.getUTCMonth() + 1).padStart(2, '0')}-${String(最近时.getUTCDate()).padStart(2, '0')} ${String(最近时.getUTCHours()).padStart(2, '0')}:00 UTC（${fmt(doUsage.latest.requests)} 次 · ${fmt1(doUsage.latest.durationGBs)} GB-s）`;
+						}
+						文案 += '。';
+					} else {
+						文案 += ' 今日与近 7 天均无 DO 记录（需使用 stream-up / packet-up 会话模式才会产生 DO 用量）。';
+					}
+				}
+				note.textContent = 文案;
 			}
 		}
 
