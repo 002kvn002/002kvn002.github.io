@@ -20526,6 +20526,10 @@
 									<label for="autoProxy" class="checkbox-label"
 										title="启用自动获取: 使用默认内置的PROXYIP">启用自动获取</label>
 								</div>
+								<div class="checkbox-group">
+									<input type="checkbox" id="globalProxyIP" onchange="markModified('proxy')">
+									<label for="globalProxyIP" class="checkbox-label" title="开启时直接使用 PROXYIP 拨号。关闭时先尝试直连，失败后使用 PROXYIP。">启用全局代理</label>
+								</div>
 							</div>
 						</div>
 					</div>
@@ -29502,11 +29506,12 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 
 		function applyProxyConfigToForm() {
 			const socksEnabled = currentConfig.反代?.SOCKS5?.启用;
+			document.getElementById('globalProxyIP').checked = currentConfig.反代?.PROXYIP全局 === true;
+			document.getElementById('proxyIP').value = currentConfig.反代?.PROXYIP || '';
+			document.getElementById('autoProxy').checked = (currentConfig.反代?.PROXYIP === 'auto');
 
 			if (!socksEnabled) {
 				setProxyModeSelection('auto');
-				document.getElementById('proxyIP').value = currentConfig.反代?.PROXYIP || '';
-				document.getElementById('autoProxy').checked = (currentConfig.反代?.PROXYIP === 'auto');
 			} else {
 				setProxyModeSelection(socksEnabled);
 				populateProxyProtocolFromConfig(getSelectedProxyProtocol());
@@ -36488,6 +36493,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			currentConfig.反代 = {
 				...existingReverseProxyConfig,
 				PROXYIP: proxyIP,
+				PROXYIP全局: mode === 'auto' ? document.getElementById('globalProxyIP').checked : existingReverseProxyConfig.PROXYIP全局 === true,
 				SOCKS5: {
 					...existingSocks5Config,
 					启用: socksEnabled,
