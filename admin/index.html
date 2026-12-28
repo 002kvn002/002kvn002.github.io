@@ -18936,6 +18936,417 @@
 				background: rgba(0, 0, 0, .55);
 			}
 		}
+
+		/* ==================== 内核链式（客户端实现链式代理）：Warp.yaml 风格 ==================== */
+				/* 独立 kc-* 命名空间：不复用 .form-group（其 200px 标签网格会把控件挤到第二列）；全部显式指定颜色以适配深浅主题 */
+				.kc-section {
+					margin-top: 14px;
+					padding-top: 16px;
+					border-top: 1px dashed #e5e7eb;
+					display: flex;
+					flex-direction: column;
+					gap: 14px;
+					font-family: var(--rf-font-family-6);
+					text-align: left;
+				}
+
+				html.dark-mode .kc-section {
+					border-top-color: rgba(255, 255, 255, 0.12);
+				}
+
+				.kc-field {
+					display: flex;
+					flex-direction: column;
+					gap: 8px;
+					min-width: 0;
+				}
+
+				.kc-label {
+					display: block;
+					font-size: 13px;
+					font-weight: 650;
+					line-height: 1.5;
+					color: #374151;
+					letter-spacing: .2px;
+				}
+
+				html.dark-mode .kc-label {
+					color: #e5e7eb;
+				}
+
+				.kc-label-tag {
+					display: inline-block;
+					margin-left: 6px;
+					padding: 1px 8px;
+					border-radius: 999px;
+					background: rgba(99, 102, 241, 0.10);
+					color: #6366f1;
+					font-size: 11px;
+					font-weight: 600;
+					vertical-align: 1px;
+				}
+
+				html.dark-mode .kc-label-tag {
+					background: rgba(129, 140, 248, 0.18);
+					color: #a5b4fc;
+				}
+
+				.kc-hint {
+					margin: 0;
+					font-size: 12.5px;
+					line-height: 1.65;
+					color: #6b7280;
+				}
+
+				html.dark-mode .kc-hint {
+					color: #9ca3af;
+				}
+
+				.kc-hint code {
+					padding: 1px 5px;
+					border-radius: 4px;
+					background: rgba(127, 127, 127, 0.12);
+					font-family: 'Monaco', 'Courier New', monospace;
+					font-size: 12px;
+				}
+
+				/* 输入控件：覆盖 .module .form-group input 的 !important 样式 */
+				.kc-input,
+				.kc-textarea {
+					display: block;
+					width: 100%;
+					min-height: 38px;
+					padding: 8px 10px;
+					border: 1px solid #d1d5db !important;
+					border-radius: 9px;
+					background: #fff !important;
+					color: #1f2937 !important;
+					font: inherit;
+					font-size: 13px;
+					line-height: 1.45;
+					outline: none;
+					box-sizing: border-box;
+					transition: border-color 0.18s ease, box-shadow 0.18s ease;
+				}
+
+				html.dark-mode .kc-input,
+				html.dark-mode .kc-textarea {
+					background: #2a2a2a !important;
+					color: #e5e5e5 !important;
+					border-color: #444444 !important;
+				}
+
+				.kc-input:focus,
+				.kc-textarea:focus {
+					border-color: #faab41 !important;
+					box-shadow: 0 0 0 3px rgba(250, 171, 65, 0.15);
+				}
+
+				.kc-input::placeholder,
+				.kc-textarea::placeholder {
+					color: #9ca3af;
+				}
+
+				html.dark-mode .kc-input::placeholder,
+				html.dark-mode .kc-textarea::placeholder {
+					color: #6b7280;
+				}
+
+				.kc-textarea {
+					min-height: 110px;
+					resize: vertical;
+					font-family: 'Monaco', 'Courier New', monospace;
+					font-size: 12px;
+					white-space: pre;
+					overflow-x: auto;
+				}
+
+				.kc-input-port {
+					max-width: 110px;
+				}
+
+				/* 多协议动态表单 */
+				.kc-proxy-form {
+					display: flex;
+					flex-direction: column;
+					gap: 8px;
+				}
+
+				.kc-proxy-row {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 140px;
+					gap: 8px;
+				}
+
+				.kc-proxy-row:has(.kc-input-port) {
+					grid-template-columns: minmax(0, 1fr) 110px;
+				}
+
+				.kc-proxy-fields {
+					display: flex;
+					flex-direction: column;
+					gap: 8px;
+				}
+
+				.kc-proxy-field {
+					display: flex;
+					flex-direction: column;
+					gap: 4px;
+				}
+
+				.kc-proxy-field .kc-checkbox {
+					width: 16px;
+					height: 16px;
+					accent-color: #f6821f;
+				}
+
+				.kc-proxy-field .kc-textarea {
+					min-height: 56px;
+					white-space: pre-wrap;
+				}
+
+				.kc-btn {
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					gap: 6px;
+					min-height: 36px;
+					height: 36px;
+					padding: 0 14px;
+					border: 1px solid #d1d5db;
+					border-radius: 9px;
+					background: #f9fafb;
+					color: #374151;
+					font: inherit;
+					font-size: 13px;
+					font-weight: 600;
+					cursor: pointer;
+					transition: all 0.18s ease;
+					box-sizing: border-box;
+				}
+
+				.kc-btn:hover:not(:disabled) {
+					border-color: #faab41;
+					background: #fff7ed;
+					color: #c2410c;
+				}
+
+				.kc-btn:disabled {
+					opacity: 0.55;
+					cursor: not-allowed;
+				}
+
+				html.dark-mode .kc-btn {
+					background: rgba(255, 255, 255, 0.05);
+					border-color: rgba(255, 255, 255, 0.14);
+					color: #e5e7eb;
+				}
+
+				html.dark-mode .kc-btn:hover:not(:disabled) {
+					border-color: #faab41;
+					background: rgba(250, 171, 65, 0.12);
+					color: #fdba74;
+				}
+
+				.kc-proxy-add {
+					align-self: stretch;
+					width: 100%;
+				}
+
+				/* 已保存列表 */
+				.kc-proxy-list {
+					display: flex;
+					flex-direction: column;
+					gap: 6px;
+					margin-top: 2px;
+				}
+
+				.kc-proxy-empty {
+					padding: 8px 2px;
+					color: #9ca3af;
+					font-size: 12px;
+				}
+
+				.kc-proxy-item {
+					display: flex;
+					align-items: center;
+					gap: 8px;
+					padding: 8px 10px;
+					border: 1px solid #e5e7eb;
+					border-radius: 9px;
+					background: #f9fafb;
+					font-size: 12px;
+					line-height: 1.4;
+				}
+
+				html.dark-mode .kc-proxy-item {
+					border-color: rgba(255, 255, 255, 0.10);
+					background: rgba(255, 255, 255, 0.04);
+				}
+
+				.kc-proxy-item-main {
+					flex: 1;
+					min-width: 0;
+					display: flex;
+					flex-direction: column;
+					gap: 2px;
+				}
+
+				.kc-proxy-item-name {
+					color: #111827;
+					font-weight: 650;
+					overflow-wrap: anywhere;
+				}
+
+				html.dark-mode .kc-proxy-item-name {
+					color: #f3f4f6;
+				}
+
+				.kc-proxy-item-addr {
+					color: #6b7280;
+					font-family: 'Monaco', 'Courier New', monospace;
+					font-size: 11px;
+					overflow-wrap: anywhere;
+				}
+
+				.kc-proxy-item-addr + .kc-proxy-item-addr {
+					font-size: 10.5px;
+					opacity: 0.85;
+				}
+
+				html.dark-mode .kc-proxy-item-addr {
+					color: #9ca3af;
+				}
+
+				.kc-proxy-item-remove {
+					flex: none;
+					padding: 4px 9px;
+					border: 1px solid #e5e7eb;
+					border-radius: 7px;
+					background: transparent;
+					color: #6b7280;
+					font: inherit;
+					font-size: 11.5px;
+					cursor: pointer;
+					transition: all 0.18s ease;
+				}
+
+				.kc-proxy-item-remove:hover {
+					border-color: rgba(179, 38, 30, 0.35);
+					color: #b91c1c;
+				}
+
+				html.dark-mode .kc-proxy-item-remove {
+					border-color: rgba(255, 255, 255, 0.14);
+					color: #9ca3af;
+				}
+
+				html.dark-mode .kc-proxy-item-remove:hover {
+					border-color: rgba(248, 113, 113, 0.45);
+					color: #fca5a5;
+				}
+
+				/* 高级 YAML 折叠区 */
+				.kc-proxy-advanced {
+					margin-top: 4px;
+					padding: 8px 10px;
+					border: 1px solid #e5e7eb;
+					border-radius: 9px;
+					background: #f9fafb;
+				}
+
+				html.dark-mode .kc-proxy-advanced {
+					border-color: rgba(255, 255, 255, 0.10);
+					background: rgba(255, 255, 255, 0.03);
+				}
+
+				.kc-proxy-advanced summary {
+					cursor: pointer;
+					font-size: 12.5px;
+					font-weight: 600;
+					color: #4b5563;
+					user-select: none;
+				}
+
+				.kc-proxy-advanced[open] summary {
+					color: #111827;
+					margin-bottom: 8px;
+				}
+
+				html.dark-mode .kc-proxy-advanced summary {
+					color: #9ca3af;
+				}
+
+				html.dark-mode .kc-proxy-advanced[open] summary {
+					color: #f3f4f6;
+				}
+
+				.kc-proxy-yaml {
+					margin-bottom: 8px;
+					min-height: 150px;
+				}
+
+				.kc-proxy-yaml-url-row {
+					margin-bottom: 8px;
+				}
+
+				/* 解析反馈面板（对齐 Warp.yaml 的 .cfg-parse-result） */
+				.kc-parse-result {
+					margin: 8px 0 4px;
+					padding: 9px 11px;
+					border: 1px solid #e5e7eb;
+					border-radius: 9px;
+					background: #f9fafb;
+					font-size: 12px;
+					line-height: 1.55;
+				}
+
+				.kc-parse-result.is-ok {
+					border-color: rgba(21, 122, 102, 0.35);
+					background: rgba(21, 122, 102, 0.08);
+				}
+
+				.kc-parse-result.is-warn {
+					border-color: rgba(154, 90, 8, 0.35);
+					background: rgba(154, 90, 8, 0.08);
+				}
+
+				.kc-parse-result.is-err {
+					border-color: rgba(179, 38, 30, 0.30);
+					background: rgba(179, 38, 30, 0.07);
+				}
+
+				.kc-parse-result-title {
+					font-weight: 650;
+					color: #111827;
+					overflow-wrap: anywhere;
+				}
+
+				html.dark-mode .kc-parse-result-title {
+					color: #f3f4f6;
+				}
+
+				.kc-parse-result-list {
+					margin: 4px 0 0;
+					padding-left: 18px;
+					color: #4b5563;
+					overflow-wrap: anywhere;
+				}
+
+				html.dark-mode .kc-parse-result-list {
+					color: #9ca3af;
+				}
+
+				.kc-parse-result-list li {
+					margin: 1px 0;
+				}
+
+				@media (max-width: 640px) {
+					.kc-proxy-row,
+					.kc-proxy-row:has(.kc-input-port) {
+						grid-template-columns: minmax(0, 1fr);
+					}
+				}
 	</style>
 
 </head>
@@ -20269,18 +20680,6 @@
 				</div>
 				<div class="module-content">
 
-					<div class="form-group" style="align-items: start;">
-						<label for="subConfigSelect" style="padding-top: 10px;">订阅转换配置文件</label>
-						<div class="input-wrapper" style="flex-direction: column; align-items: stretch;">
-							<select id="subConfigSelect" title="订阅转换配置文件" style="display: none;">
-								<option value="">正在加载...</option>
-							</select>
-							<input type="text" id="subConfigCustomInput" title="自定义订阅转换配置文件URL"
-								placeholder="https://raw.githubusercontent.com/..." onchange="onSubConfigCustomInput()"
-								style="display: none; margin-top: 8px;">
-							<input type="hidden" id="subConfig">
-						</div>
-					</div>
 
 					<div class="checkbox-row compact-checkbox-grid">
 						<div class="form-group" id="emojiGroup">
@@ -20345,32 +20744,12 @@
 								</div>
 							</div>
 						</div>
-						<div class="form-group" id="expandGroup" style="display: none;">
-							<div class="input-wrapper">
-								<div class="checkbox-group">
-									<input type="checkbox" id="expand" title="展开规则全文，输出完整分流规则列表"
-										onchange="markModified('convert')">
-									<label for="expand" class="checkbox-label" title="展开规则全文，输出完整分流规则列表">展开规则全文</label>
-								</div>
-							</div>
-						</div>
+
 					</div>
 
 					<!-- 内核链式（客户端实现链式代理）：布局与交互对齐 Warp.yaml 的「自定义落地代理」 -->
 					<div id="kernelChainSection" class="kc-section" style="display: none;">
-						<div class="kc-field">
-							<label class="kc-label" for="kernelChainMode">链式代理实现 <span class="kc-label-tag">mihomo / sing-box</span></label>
-							<select id="kernelChainMode" class="kc-input" title="链式代理实现" onchange="onKernelChainModeChange()">
-								<option value="off">禁用（Worker 内部链式，现状）</option>
-								<option value="sub-proxy">仅订阅链接上的 proxy 落地启用</option>
-								<option value="sub-all">订阅链接上的所有落地启用</option>
-								<option value="custom">仅自定义 proxy 启用</option>
-								<option value="all">全局（全部落地 + 全局 proxyip）</option>
-							</select>
-							<p class="kc-hint" id="kernelChainModeHelp">禁用：链式代理仍由 Worker 拨号（&proxy= / 节点备注 $协议://），订阅内容与现状一致。</p>
-						</div>
-
-						<div id="kernelChainCustomWrap" style="display: none;">
+						<div id="kernelChainCustomWrap">
 							<div class="kc-field">
 								<label class="kc-label">自定义落地代理（mihomo 多协议：SOCKS5 / HTTP / VLESS / VMess / Trojan / SS / SSR / Snell / Hysteria2 / TUIC / WireGuard / AnyTLS / SSH 等）</label>
 								<div class="kc-proxy-form">
@@ -20412,7 +20791,7 @@
 									<button type="button" class="kc-btn kc-proxy-add" id="kc-proxy-add" onclick="kcAddCustomProxy()">＋ 添加到落地列表</button>
 								</div>
 								<div class="kc-proxy-list" id="kernelChainCustomList"></div>
-								<p class="kc-hint">自定义落地同样通过 dialer-proxy 由「⛓ 前置」拨出，出现在「🏠 落地选择」分组里。表单只显示所选协议常用字段；其余字段用 JSON 文本框填写（如 ws-opts / grpc-opts / reality-opts / plugin-opts）。</p>
+								<p class="kc-hint">支持客户端链式的订阅会自动把自定义落地放入「⚡ 客户端处理」，通过「🚀 边缘选择」拨出。表单只显示所选协议常用字段；其余字段用 JSON 文本框填写（如 ws-opts / grpc-opts / reality-opts / plugin-opts）。</p>
 								<details class="kc-proxy-advanced">
 									<summary>高级：解析 mihomo 订阅 YAML（完整订阅 / 节点片段 / 订阅链接，支持一次多个节点）</summary>
 									<textarea id="kernelChainCustomYaml" class="kc-textarea kc-proxy-yaml" rows="8" spellcheck="false" placeholder="直接粘贴完整订阅 YAML 或节点片段，例如：&#10;proxies:&#10;  - name: JP-VLESS&#10;    type: vless&#10;    server: jp.example.net&#10;    port: 443&#10;    uuid: ...&#10;    tls: true&#10;    servername: jp.example.net&#10;    network: ws&#10;    ws-opts: {path: /ws, headers: {Host: jp.example.net}}"></textarea>
@@ -23061,420 +23440,7 @@
 					.btn {
 						width: 100%
 					}
-				}
-
-				/* ==================== 内核链式（客户端实现链式代理）：Warp.yaml 风格 ==================== */
-/* 独立 kc-* 命名空间：不复用 .form-group（其 200px 标签网格会把控件挤到第二列）；全部显式指定颜色以适配深浅主题 */
-.kc-section {
-	margin-top: 14px;
-	padding-top: 16px;
-	border-top: 1px dashed #e5e7eb;
-	display: flex;
-	flex-direction: column;
-	gap: 14px;
-	font-family: var(--rf-font-family-6);
-	text-align: left;
-}
-
-html.dark-mode .kc-section {
-	border-top-color: rgba(255, 255, 255, 0.12);
-}
-
-.kc-field {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	min-width: 0;
-}
-
-.kc-label {
-	display: block;
-	font-size: 13px;
-	font-weight: 650;
-	line-height: 1.5;
-	color: #374151;
-	letter-spacing: .2px;
-}
-
-html.dark-mode .kc-label {
-	color: #e5e7eb;
-}
-
-.kc-label-tag {
-	display: inline-block;
-	margin-left: 6px;
-	padding: 1px 8px;
-	border-radius: 999px;
-	background: rgba(99, 102, 241, 0.10);
-	color: #6366f1;
-	font-size: 11px;
-	font-weight: 600;
-	vertical-align: 1px;
-}
-
-html.dark-mode .kc-label-tag {
-	background: rgba(129, 140, 248, 0.18);
-	color: #a5b4fc;
-}
-
-.kc-hint {
-	margin: 0;
-	font-size: 12.5px;
-	line-height: 1.65;
-	color: #6b7280;
-}
-
-html.dark-mode .kc-hint {
-	color: #9ca3af;
-}
-
-.kc-hint code {
-	padding: 1px 5px;
-	border-radius: 4px;
-	background: rgba(127, 127, 127, 0.12);
-	font-family: 'Monaco', 'Courier New', monospace;
-	font-size: 12px;
-}
-
-/* 输入控件：覆盖 .module .form-group input 的 !important 样式 */
-.kc-input,
-.kc-textarea {
-	display: block;
-	width: 100%;
-	min-height: 38px;
-	padding: 8px 10px;
-	border: 1px solid #d1d5db !important;
-	border-radius: 9px;
-	background: #fff !important;
-	color: #1f2937 !important;
-	font: inherit;
-	font-size: 13px;
-	line-height: 1.45;
-	outline: none;
-	box-sizing: border-box;
-	transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-html.dark-mode .kc-input,
-html.dark-mode .kc-textarea {
-	background: #2a2a2a !important;
-	color: #e5e5e5 !important;
-	border-color: #444444 !important;
-}
-
-.kc-input:focus,
-.kc-textarea:focus {
-	border-color: #faab41 !important;
-	box-shadow: 0 0 0 3px rgba(250, 171, 65, 0.15);
-}
-
-.kc-input::placeholder,
-.kc-textarea::placeholder {
-	color: #9ca3af;
-}
-
-html.dark-mode .kc-input::placeholder,
-html.dark-mode .kc-textarea::placeholder {
-	color: #6b7280;
-}
-
-.kc-textarea {
-	min-height: 110px;
-	resize: vertical;
-	font-family: 'Monaco', 'Courier New', monospace;
-	font-size: 12px;
-	white-space: pre;
-	overflow-x: auto;
-}
-
-.kc-input-port {
-	max-width: 110px;
-}
-
-/* 多协议动态表单 */
-.kc-proxy-form {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.kc-proxy-row {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) 140px;
-	gap: 8px;
-}
-
-.kc-proxy-row:has(.kc-input-port) {
-	grid-template-columns: minmax(0, 1fr) 110px;
-}
-
-.kc-proxy-fields {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.kc-proxy-field {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-
-.kc-proxy-field .kc-checkbox {
-	width: 16px;
-	height: 16px;
-	accent-color: #f6821f;
-}
-
-.kc-proxy-field .kc-textarea {
-	min-height: 56px;
-	white-space: pre-wrap;
-}
-
-.kc-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	min-height: 36px;
-	height: 36px;
-	padding: 0 14px;
-	border: 1px solid #d1d5db;
-	border-radius: 9px;
-	background: #f9fafb;
-	color: #374151;
-	font: inherit;
-	font-size: 13px;
-	font-weight: 600;
-	cursor: pointer;
-	transition: all 0.18s ease;
-	box-sizing: border-box;
-}
-
-.kc-btn:hover:not(:disabled) {
-	border-color: #faab41;
-	background: #fff7ed;
-	color: #c2410c;
-}
-
-.kc-btn:disabled {
-	opacity: 0.55;
-	cursor: not-allowed;
-}
-
-html.dark-mode .kc-btn {
-	background: rgba(255, 255, 255, 0.05);
-	border-color: rgba(255, 255, 255, 0.14);
-	color: #e5e7eb;
-}
-
-html.dark-mode .kc-btn:hover:not(:disabled) {
-	border-color: #faab41;
-	background: rgba(250, 171, 65, 0.12);
-	color: #fdba74;
-}
-
-.kc-proxy-add {
-	align-self: stretch;
-	width: 100%;
-}
-
-/* 已保存列表 */
-.kc-proxy-list {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	margin-top: 2px;
-}
-
-.kc-proxy-empty {
-	padding: 8px 2px;
-	color: #9ca3af;
-	font-size: 12px;
-}
-
-.kc-proxy-item {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 10px;
-	border: 1px solid #e5e7eb;
-	border-radius: 9px;
-	background: #f9fafb;
-	font-size: 12px;
-	line-height: 1.4;
-}
-
-html.dark-mode .kc-proxy-item {
-	border-color: rgba(255, 255, 255, 0.10);
-	background: rgba(255, 255, 255, 0.04);
-}
-
-.kc-proxy-item-main {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.kc-proxy-item-name {
-	color: #111827;
-	font-weight: 650;
-	overflow-wrap: anywhere;
-}
-
-html.dark-mode .kc-proxy-item-name {
-	color: #f3f4f6;
-}
-
-.kc-proxy-item-addr {
-	color: #6b7280;
-	font-family: 'Monaco', 'Courier New', monospace;
-	font-size: 11px;
-	overflow-wrap: anywhere;
-}
-
-.kc-proxy-item-addr + .kc-proxy-item-addr {
-	font-size: 10.5px;
-	opacity: 0.85;
-}
-
-html.dark-mode .kc-proxy-item-addr {
-	color: #9ca3af;
-}
-
-.kc-proxy-item-remove {
-	flex: none;
-	padding: 4px 9px;
-	border: 1px solid #e5e7eb;
-	border-radius: 7px;
-	background: transparent;
-	color: #6b7280;
-	font: inherit;
-	font-size: 11.5px;
-	cursor: pointer;
-	transition: all 0.18s ease;
-}
-
-.kc-proxy-item-remove:hover {
-	border-color: rgba(179, 38, 30, 0.35);
-	color: #b91c1c;
-}
-
-html.dark-mode .kc-proxy-item-remove {
-	border-color: rgba(255, 255, 255, 0.14);
-	color: #9ca3af;
-}
-
-html.dark-mode .kc-proxy-item-remove:hover {
-	border-color: rgba(248, 113, 113, 0.45);
-	color: #fca5a5;
-}
-
-/* 高级 YAML 折叠区 */
-.kc-proxy-advanced {
-	margin-top: 4px;
-	padding: 8px 10px;
-	border: 1px solid #e5e7eb;
-	border-radius: 9px;
-	background: #f9fafb;
-}
-
-html.dark-mode .kc-proxy-advanced {
-	border-color: rgba(255, 255, 255, 0.10);
-	background: rgba(255, 255, 255, 0.03);
-}
-
-.kc-proxy-advanced summary {
-	cursor: pointer;
-	font-size: 12.5px;
-	font-weight: 600;
-	color: #4b5563;
-	user-select: none;
-}
-
-.kc-proxy-advanced[open] summary {
-	color: #111827;
-	margin-bottom: 8px;
-}
-
-html.dark-mode .kc-proxy-advanced summary {
-	color: #9ca3af;
-}
-
-html.dark-mode .kc-proxy-advanced[open] summary {
-	color: #f3f4f6;
-}
-
-.kc-proxy-yaml {
-	margin-bottom: 8px;
-	min-height: 150px;
-}
-
-.kc-proxy-yaml-url-row {
-	margin-bottom: 8px;
-}
-
-/* 解析反馈面板（对齐 Warp.yaml 的 .cfg-parse-result） */
-.kc-parse-result {
-	margin: 8px 0 4px;
-	padding: 9px 11px;
-	border: 1px solid #e5e7eb;
-	border-radius: 9px;
-	background: #f9fafb;
-	font-size: 12px;
-	line-height: 1.55;
-}
-
-.kc-parse-result.is-ok {
-	border-color: rgba(21, 122, 102, 0.35);
-	background: rgba(21, 122, 102, 0.08);
-}
-
-.kc-parse-result.is-warn {
-	border-color: rgba(154, 90, 8, 0.35);
-	background: rgba(154, 90, 8, 0.08);
-}
-
-.kc-parse-result.is-err {
-	border-color: rgba(179, 38, 30, 0.30);
-	background: rgba(179, 38, 30, 0.07);
-}
-
-.kc-parse-result-title {
-	font-weight: 650;
-	color: #111827;
-	overflow-wrap: anywhere;
-}
-
-html.dark-mode .kc-parse-result-title {
-	color: #f3f4f6;
-}
-
-.kc-parse-result-list {
-	margin: 4px 0 0;
-	padding-left: 18px;
-	color: #4b5563;
-	overflow-wrap: anywhere;
-}
-
-html.dark-mode .kc-parse-result-list {
-	color: #9ca3af;
-}
-
-.kc-parse-result-list li {
-	margin: 1px 0;
-}
-
-@media (max-width: 640px) {
-	.kc-proxy-row,
-	.kc-proxy-row:has(.kc-input-port) {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-
-			</style>
+				}</style>
 		</head>
 
 		<body>
@@ -28719,7 +28685,6 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 		let currentConfig = {};
 		let originalConfig = {};
 		let modifiedSections = new Set();
-		let subConfigData = null;
 		let hasMultipleHosts = false; // 标记是否存在多个 HOSTS
 		let isLowPerformanceMode = false;
 		let pendingSSTLSPreviousValue = null;
@@ -31351,7 +31316,6 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			applyProxyConfigToForm();
 
 			// 订阅转换配置
-			document.getElementById('subConfig').value = currentConfig.订阅转换配置?.SUBCONFIG || '';
 			document.getElementById('emoji').checked = currentConfig.订阅转换配置?.SUBEMOJI || false;
 			syncSubListOption();
 			syncKernelChainSection();
@@ -31384,9 +31348,6 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 
 			// 从 localStorage 加载模块展开/折叠状态
 			loadModuleStates();
-
-			// 填充 SubConfig 下拉框（如果数据已加载，会自动设置选中值）
-			populateSubConfigSelect();
 
 			// 检查当前域名是否在 HOSTS 数组中
 			checkHostsMismatch();
@@ -36539,99 +36500,6 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			await saveConfigToServer('proxy');
 		}
 
-		// 加载SubConfig JSON数据
-		async function loadSubConfigData() {
-			try {
-				const url = 'https://raw.githubusercontent.com/cmliu/cmliu/main/SUBCONFIG.json';
-				const text = await fetchWithAutoMirror(url, 'SubConfig');
-				subConfigData = JSON.parse(text);
-				populateSubConfigSelect();
-				console.log('[订阅转换配置列表] SUBCONFIG 数据加载成功');
-			} catch (error) {
-				console.error('Error loading SubConfig:', error);
-				// 加载失败时，仍然显示下拉框（只有自定义选项）
-				subConfigData = null;
-				populateSubConfigSelect();
-			}
-		}
-
-		// 填充SubConfig下拉框
-		function populateSubConfigSelect() {
-			const select = document.getElementById('subConfigSelect');
-			const customInput = document.getElementById('subConfigCustomInput');
-			if (!select) return; // 元素还不存在，等待后续调用
-
-			// 始终添加"自定义"选项作为第一项
-			select.innerHTML = '<option value="custom">&nbsp;&nbsp;&nbsp;&nbsp;自定义</option>';
-
-			// 如果有数据，添加分组选项
-			if (subConfigData && Array.isArray(subConfigData)) {
-				subConfigData.forEach(group => {
-					const optgroup = document.createElement('optgroup');
-					optgroup.label = group.label;
-
-					if (group.options && Array.isArray(group.options)) {
-						group.options.forEach(option => {
-							const opt = document.createElement('option');
-							opt.value = option.value;
-							opt.textContent = option.label;
-							optgroup.appendChild(opt);
-						});
-					}
-
-					select.appendChild(optgroup);
-				});
-			}
-
-			// 显示下拉框
-			select.style.display = 'block';
-
-			// 如果已有保存的配置值，设置选中状态
-			const savedSubConfig = currentConfig.订阅转换配置?.SUBCONFIG || '';
-			if (savedSubConfig) {
-				// 尝试在下拉框中找到匹配的选项
-				select.value = savedSubConfig;
-
-				// 如果没有匹配到（值不在列表中），选择"自定义"并显示输入框
-				if (select.value !== savedSubConfig) {
-					select.value = 'custom';
-					customInput.value = savedSubConfig;
-					customInput.style.display = 'block';
-					document.getElementById('subConfig').value = savedSubConfig;
-				} else {
-					// 匹配成功，隐藏自定义输入框
-					customInput.style.display = 'none';
-					customInput.value = '';
-					document.getElementById('subConfig').value = savedSubConfig;
-				}
-			} else {
-				// 没有保存值，默认选择"自定义"
-				select.value = 'custom';
-				customInput.style.display = 'block';
-			}
-
-			// 设置change事件监听
-			select.onchange = function () {
-				if (this.value === 'custom') {
-					// 选择自定义，显示输入框
-					customInput.style.display = 'block';
-					document.getElementById('subConfig').value = customInput.value;
-				} else {
-					// 选择预设值，隐藏输入框并更新值
-					customInput.style.display = 'none';
-					customInput.value = '';
-					document.getElementById('subConfig').value = this.value;
-				}
-				markModified('convert');
-			};
-		}
-
-		// 自定义输入框变化时的处理
-		function onSubConfigCustomInput() {
-			const customInput = document.getElementById('subConfigCustomInput');
-			document.getElementById('subConfig').value = customInput.value;
-			markModified('convert');
-		}
 
 		function syncSubListOption() {
 			const subListGroup = document.getElementById('subListGroup');
@@ -36677,12 +36545,6 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				? currentConfig.订阅转换配置?.SORT || false
 				: false;
 
-			const expandGroup = document.getElementById('expandGroup');
-			const hasEXPAND = currentConfig.订阅转换配置?.EXPAND !== undefined;
-			expandGroup.style.display = hasEXPAND ? '' : 'none';
-			document.getElementById('expand').checked = hasEXPAND
-				? currentConfig.订阅转换配置?.EXPAND || false
-				: false;
 		}
 
 		// UDP/XUDP 联动：XUDP 依赖 UDP，勾选 XUDP 自动勾选 UDP，取消 UDP 自动取消 XUDP
@@ -36698,20 +36560,6 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 		});
 
 		// ==================== 内核链式（客户端实现链式代理）：对齐 Warp.yaml 的「自定义落地代理」 ====================
-		// 模式语义与后端 worker_main.js 一致：
-		//   off       禁用（Worker 内部链式，现状）
-		//   sub-proxy 仅订阅链接 &proxy= 的落地启用
-		//   sub-all   订阅链接上的所有落地（&proxy= + 节点备注 $协议://）启用
-		//   custom    仅自定义 proxy（下方自定义落地列表）启用
-		//   all       全局（订阅链接全部落地 + 自定义落地 + 全局 proxyip）
-		const KERNEL_CHAIN_MODES = ['off', 'sub-proxy', 'sub-all', 'custom', 'all'];
-		const KERNEL_CHAIN_MODE_HELP = {
-			'off': '禁用：链式代理仍由 Worker 拨号（&proxy= / 节点备注 $协议://），订阅内容与现状一致。',
-			'sub-proxy': '仅订阅链接上的 proxy 落地启用：&proxy= 交给客户端内核（写 dialer-proxy / detour），节点备注里的 $协议:// 仍由 Worker 拨号。',
-			'sub-all': '订阅链接上的所有落地启用：&proxy= 与节点备注 $协议:// 全部交给客户端内核；turn / sstp 客户端无对应出站，自动回退 Worker 拨号。',
-			'custom': '仅自定义 proxy 启用：只有下方「自定义落地」列表里的节点交给客户端内核，订阅链接上的 &proxy= / $协议:// 仍由 Worker 拨号。',
-			'all': '全局：订阅链接上的全部落地 + 自定义落地都交给客户端内核；公共 proxyip 也搬到客户端（前置节点 server 统一替换为反代IP，不再走 Worker 的 /video/proxyip/ 动态兜底）。',
-		};
 		const KERNEL_CHAIN_MAX_CUSTOM = 32;
 
 		/** 协议类型 → 动态表单字段定义（name 对应代理对象的键名）。与 Warp.yaml 的 CUSTOM_PROXY_SCHEMAS 同源。 */
@@ -36883,9 +36731,8 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 
 		function getKernelChainConfig() {
 			if (!currentConfig.内核链式 || typeof currentConfig.内核链式 !== 'object') {
-				currentConfig.内核链式 = { 模式: 'off', 自定义落地: [] };
+				currentConfig.内核链式 = { 自定义落地: [] };
 			}
-			if (!KERNEL_CHAIN_MODES.includes(currentConfig.内核链式.模式)) currentConfig.内核链式.模式 = 'off';
 			if (!Array.isArray(currentConfig.内核链式.自定义落地)) currentConfig.内核链式.自定义落地 = [];
 			return currentConfig.内核链式;
 		}
@@ -37115,37 +36962,14 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			}
 		}
 
-		function updateKernelChainHelp() {
-			const modeSel = document.getElementById('kernelChainMode');
-			const helpEl = document.getElementById('kernelChainModeHelp');
-			if (!modeSel || !helpEl) return;
-			helpEl.textContent = KERNEL_CHAIN_MODE_HELP[modeSel.value] || KERNEL_CHAIN_MODE_HELP.off;
-			const customWrap = document.getElementById('kernelChainCustomWrap');
-			if (customWrap) customWrap.style.display = (modeSel.value === 'custom' || modeSel.value === 'all') ? '' : 'none';
-		}
-
-		/** 渲染 / 回填 内核链式 区块（renderUI、cancelEdit 都调用）。 */
 		function syncKernelChainSection() {
-			const section = document.getElementById('kernelChainSection');
-			const modeSel = document.getElementById('kernelChainMode');
-			if (!section || !modeSel) return;
-			// 后端不支持（旧版没有 内核链式 字段）时隐藏整个区块，避免写入无意义配置
-			const hasField = currentConfig.内核链式 !== undefined;
-			section.style.display = hasField ? '' : 'none';
-			if (!hasField) return;
-			const cfg = getKernelChainConfig();
-			modeSel.value = cfg.模式;
-			updateKernelChainHelp();
+			const section = document.getElementById("kernelChainSection");
+			if (!section) return;
+			const supported = currentConfig.内核链式 !== undefined;
+			section.style.display = supported ? "" : "none";
+			if (!supported) return;
 			renderKcProxyTypeFields();
 			renderKernelChainCustomList();
-		}
-
-		function onKernelChainModeChange() {
-			const modeSel = document.getElementById('kernelChainMode');
-			if (!modeSel) return;
-			getKernelChainConfig().模式 = KERNEL_CHAIN_MODES.includes(modeSel.value) ? modeSel.value : 'off';
-			updateKernelChainHelp();
-			markModified('convert');
 		}
 
 		/** 添加自定义落地代理（方案 A：多协议动态表单）：前端基础校验后写入列表（点「保存」才持久化）。 */
@@ -37306,10 +37130,8 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			const hasTLS13 = currentConfig.订阅转换配置?.TLS13 !== undefined;
 			const hasAppendType = currentConfig.订阅转换配置?.APPEND_TYPE !== undefined;
 			const hasSORT = currentConfig.订阅转换配置?.SORT !== undefined;
-			const hasEXPAND = currentConfig.订阅转换配置?.EXPAND !== undefined;
 			currentConfig.订阅转换配置 = {
 				...(currentConfig.订阅转换配置 || {}),
-				SUBCONFIG: document.getElementById('subConfig').value,
 				SUBEMOJI: document.getElementById('emoji').checked
 			};
 			if (hasSubList) {
@@ -37330,18 +37152,11 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			if (hasSORT) {
 				currentConfig.订阅转换配置.SORT = document.getElementById('sort').checked;
 			}
-			if (hasEXPAND) {
-				currentConfig.订阅转换配置.EXPAND = document.getElementById('expand').checked;
-			}
 
 			// 内核链式（仅当后端字段存在时写入，避免低版本后端写入无意义字段）
 			if (currentConfig.内核链式 !== undefined) {
-				const modeSel = document.getElementById('kernelChainMode');
-				const mode = modeSel && KERNEL_CHAIN_MODES.includes(modeSel.value) ? modeSel.value : 'off';
 				const cfg = getKernelChainConfig();
 				currentConfig.内核链式 = {
-					...(cfg || {}),
-					模式: mode,
 					自定义落地: Array.isArray(cfg?.自定义落地) ? cfg.自定义落地.map((n) => ({ ...n })) : [],
 				};
 				// 已保存列表里的原始对象只保留规整字段（name/type/server/port + 协议字段）
@@ -37460,12 +37275,8 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			} else if (section === 'proxy') {
 				applyProxyConfigToForm();
 			} else if (section === 'convert') {
-				document.getElementById('subConfig').value = currentConfig.订阅转换配置?.SUBCONFIG || '';
 				document.getElementById('emoji').checked = currentConfig.订阅转换配置?.SUBEMOJI || false;
-				syncSubListOption();
-				// 重新填充下拉框以恢复正确的选中状态
-				populateSubConfigSelect();
-				syncKernelChainSection();
+				syncSubListOption();				syncKernelChainSection();
 			}
 
 			modifiedSections.delete(section);
@@ -42069,7 +41880,6 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				} else if (section === 'proxy') {
 					applyProxyConfigToForm();
 				} else if (section === 'convert') {
-					document.getElementById('subConfig').value = currentConfig.订阅转换配置?.SUBCONFIG || '';
 					document.getElementById('emoji').checked = currentConfig.订阅转换配置?.SUBEMOJI || false;
 					syncSubListOption();
 					syncKernelChainSection();
@@ -42818,10 +42628,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			// ECH 的两个预设下拉（与 PROXYIP 同款自绘面板）：渲染条目并绑定开合/选中/键盘导航
 			initEchPresetPickers();
 			// 按协议注册表生成公开库的协议胶囊（新增协议后无需改 HTML）
-			renderChainLibProtocols();
-			// 独立预加载 SubConfig 数据，不阻塞主流程
-			loadSubConfigData().catch(err => console.error('SubConfig预加载失败:', err));
-		});
+			renderChainLibProtocols();		});
 
 		// 启动倒计时更新
 		setInterval(updateCountdown, 1000);
