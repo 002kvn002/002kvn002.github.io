@@ -36892,8 +36892,10 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			feedback.className = 'kc-hint';
 			feedback.setAttribute('aria-live', 'polite');
 			let revision = 0;
+			let validation = null;
 			editor.addEventListener('toggle', () => {
 				revision++;
+				validation?.abort();
 				area.value = editor.open ? JSON.stringify(item, null, 2) : '';
 				apply.disabled = false;
 				feedback.textContent = editor.open ? '修改单个节点的 JSON，应用后点击模块底部的「保存」。' : '';
@@ -36914,11 +36916,19 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				}
 				const request = ++revision;
 				const input = area.value;
+				const controller = new AbortController();
+				validation = controller;
+				let timedOut = false;
+				const timer = setTimeout(() => {
+					timedOut = true;
+					controller.abort();
+				}, 15000);
 				apply.disabled = true;
 				feedback.textContent = '正在校验节点…';
 				try {
 					const response = await fetch('/admin/parse-proxies', {
 						method: 'POST',
+						signal: controller.signal,
 						headers: { 'Content-Type': 'application/json' },
 						body: JSON.stringify({ yaml: JSON.stringify([node]) })
 					});
@@ -36934,7 +36944,10 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 					}
 					const list = getKernelChainConfig().自定义落地;
 					const index = list.indexOf(item);
-					if (index < 0) return;
+					if (index < 0) {
+						feedback.textContent = '落地列表已更新，请重新打开编辑。';
+						return;
+					}
 					const updated = result.nodes[0];
 					if (list.some((other) => other !== item && other.name === updated.name)) {
 						feedback.textContent = '已有同名落地，请换一个名称。';
@@ -36945,8 +36958,10 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 					markModified('convert');
 					showToast('落地已修改，保存后生效', 'success');
 				} catch {
-					if (request === revision && editor.open) feedback.textContent = '校验请求失败，请重试。';
+					if (request === revision && editor.open) feedback.textContent = timedOut ? '校验超时，请重试。' : '校验请求失败，请重试。';
 				} finally {
+					clearTimeout(timer);
+					if (validation === controller) validation = null;
 					if (request === revision) apply.disabled = false;
 				}
 			});
@@ -37252,10 +37267,9 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				const cfg = getKernelChainConfig();
 				currentConfig.内核链式 = {
 					客户端落地: document.getElementById('kernelChainClientEnabled').checked,
-					自定义落地: Array.isArray(cfg?.自定义落地) ? cfg.自定义落地.map((n) => ({ ...n })) : [],
+					// 保留节点对象引用，列表上的编辑器在保存后仍能定位原条目。
+					自定义落地: cfg.自定义落地.filter(n => n && typeof n === 'object' && n.type && n.server && n.port),
 				};
-				// 已保存列表里的原始对象只保留规整字段（name/type/server/port + 协议字段）
-				currentConfig.内核链式.自定义落地 = currentConfig.内核链式.自定义落地.filter((n) => n && typeof n === 'object' && n.type && n.server && n.port);
 			}
 
 			await saveConfigToServer('convert');
