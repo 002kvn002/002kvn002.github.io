@@ -20753,6 +20753,10 @@
 
 					<!-- 内核链式（客户端实现链式代理）：布局与交互对齐 Warp.yaml 的「自定义落地代理」 -->
 					<div id="kernelChainSection" class="kc-section" style="display: none;">
+						<div class="checkbox-group">
+							<input type="checkbox" id="kernelChainClientEnabled" onchange="markModified('convert')">
+							<label for="kernelChainClientEnabled" class="checkbox-label" title="关闭后订阅会省略客户端落地组，Worker 落地和 PROXYIP 仍可用。">启用客户端落地</label>
+						</div>
 						<div id="kernelChainCustomWrap">
 							<div class="kc-field">
 								<label class="kc-label">自定义落地代理（mihomo 多协议：SOCKS5 / HTTP / VLESS / VMess / Trojan / SS / SSR / Snell / Hysteria2 / TUIC / WireGuard / AnyTLS / SSH 等）</label>
@@ -36869,7 +36873,88 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			return out;
 		}
 
-		/** 自定义落地代理列表渲染：展示协议类型、地址与关键字段（凭据打码），带「移除」按钮。 */
+		function createKernelChainEditor(item) {
+			const editor = document.createElement('details');
+			editor.className = 'kc-proxy-advanced kc-proxy-editor';
+			const summary = document.createElement('summary');
+			summary.textContent = '展开编辑';
+			const area = document.createElement('textarea');
+			area.className = 'kc-textarea kc-proxy-yaml';
+			area.rows = 10;
+			area.spellcheck = false;
+			area.autocomplete = 'off';
+			area.setAttribute('aria-label', '落地节点 JSON');
+			const apply = document.createElement('button');
+			apply.type = 'button';
+			apply.className = 'kc-btn kc-proxy-add';
+			apply.textContent = '应用修改';
+			const feedback = document.createElement('p');
+			feedback.className = 'kc-hint';
+			feedback.setAttribute('aria-live', 'polite');
+			let revision = 0;
+			editor.addEventListener('toggle', () => {
+				revision++;
+				area.value = editor.open ? JSON.stringify(item, null, 2) : '';
+				apply.disabled = false;
+				feedback.textContent = editor.open ? '修改单个节点的 JSON，应用后点击模块底部的「保存」。' : '';
+			});
+			apply.addEventListener('click', async () => {
+				let node;
+				try {
+					node = JSON.parse(area.value);
+				} catch {
+					feedback.textContent = 'JSON 格式无效，请检查括号、引号和逗号。';
+					return;
+				}
+				if (!node || typeof node !== 'object' || Array.isArray(node) ||
+					!['name', 'type', 'server'].every(key => typeof node[key] === 'string' && node[key].trim()) ||
+					!Number.isInteger(Number(node.port)) || Number(node.port) < 1 || Number(node.port) > 65535) {
+					feedback.textContent = '请填写节点名称、协议、服务器及 1–65535 之间的整数端口。';
+					return;
+				}
+				const request = ++revision;
+				const input = area.value;
+				apply.disabled = true;
+				feedback.textContent = '正在校验节点…';
+				try {
+					const response = await fetch('/admin/parse-proxies', {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ yaml: JSON.stringify([node]) })
+					});
+					const result = await response.json();
+					if (request !== revision || !editor.isConnected || !editor.open) return;
+					if (area.value !== input) {
+						feedback.textContent = '编辑内容已更改，请重新应用。';
+						return;
+					}
+					if (!response.ok || !result.ok || result.nodes?.length !== 1) {
+						feedback.textContent = '节点未通过校验，请检查协议类型、服务器和端口。';
+						return;
+					}
+					const list = getKernelChainConfig().自定义落地;
+					const index = list.indexOf(item);
+					if (index < 0) return;
+					const updated = result.nodes[0];
+					if (list.some((other) => other !== item && other.name === updated.name)) {
+						feedback.textContent = '已有同名落地，请换一个名称。';
+						return;
+					}
+					list[index] = updated;
+					renderKernelChainCustomList();
+					markModified('convert');
+					showToast('落地已修改，保存后生效', 'success');
+				} catch {
+					if (request === revision && editor.open) feedback.textContent = '校验请求失败，请重试。';
+				} finally {
+					if (request === revision) apply.disabled = false;
+				}
+			});
+			editor.append(summary, area, apply, feedback);
+			return editor;
+		}
+
+		/** 已保存落地的摘要、编辑入口与移除操作。 */
 		function renderKernelChainCustomList() {
 			const box = document.getElementById('kernelChainCustomList');
 			const countEl = document.getElementById('kernelChainCustomCount');
@@ -36935,7 +37020,9 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				});
 				row.appendChild(main);
 				row.appendChild(rm);
-				box.appendChild(row);
+				const entry = document.createElement('div');
+				entry.append(row, createKernelChainEditor(item));
+				box.appendChild(entry);
 			});
 		}
 
@@ -36974,6 +37061,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			const supported = currentConfig.内核链式 !== undefined;
 			section.style.display = supported ? "" : "none";
 			if (!supported) return;
+			document.getElementById('kernelChainClientEnabled').checked = getKernelChainConfig().客户端落地 !== false;
 			renderKcProxyTypeFields();
 			renderKernelChainCustomList();
 		}
@@ -37163,6 +37251,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			if (currentConfig.内核链式 !== undefined) {
 				const cfg = getKernelChainConfig();
 				currentConfig.内核链式 = {
+					客户端落地: document.getElementById('kernelChainClientEnabled').checked,
 					自定义落地: Array.isArray(cfg?.自定义落地) ? cfg.自定义落地.map((n) => ({ ...n })) : [],
 				};
 				// 已保存列表里的原始对象只保留规整字段（name/type/server/port + 协议字段）
