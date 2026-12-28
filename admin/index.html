@@ -20356,6 +20356,54 @@
 						</div>
 					</div>
 
+					<!-- 内核链式（客户端实现链式代理） -->
+					<div id="kernelChainSection" style="display: none;">
+						<div class="form-group">
+							<div class="label-with-hint">
+								<label for="kernelChainMode">链式代理实现</label>
+								<span class="inline-hint-note" title="由客户端内核完成链式拨号（mihomo 写 dialer-proxy，sing-box 写 detour）；仅 Clash/Mihomo 与 Sing-box 目标生效">mihomo / sing-box</span>
+							</div>
+							<div class="input-wrapper">
+								<select id="kernelChainMode" title="链式代理实现" onchange="onKernelChainModeChange()">
+									<option value="off">禁用（Worker 内部链式，现状）</option>
+									<option value="sub-proxy">仅订阅链接上的 proxy 落地启用</option>
+									<option value="sub-all">订阅链接上的所有落地启用</option>
+									<option value="custom">仅自定义 proxy 启用</option>
+									<option value="all">全局（全部落地 + 全局 proxyip）</option>
+								</select>
+							</div>
+							<div class="field-help" id="kernelChainModeHelp">禁用：链式代理仍由 Worker 拨号（&proxy= / 节点备注 $协议://），订阅内容与现状一致。</div>
+						</div>
+
+						<div id="kernelChainCustomWrap" style="display: none;">
+							<div class="form-group">
+								<label for="kernelChainCustomYaml">自定义落地节点（YAML / JSON，支持整份 mihomo 配置或节点数组 / 单个节点）</label>
+								<div class="input-wrapper">
+									<textarea id="kernelChainCustomYaml" rows="8" spellcheck="false" placeholder="proxies:
+  - name: 🇯🇵 东京 HY2
+    type: hysteria2
+    server: jp.example.net
+    port: 443
+    password: '...'
+    sni: jp.example.net"
+										title="粘贴 mihomo 风格的节点 YAML/JSON；点「解析并追加」写入自定义落地列表"
+										oninput="markModified('convert')"></textarea>
+								</div>
+								<div class="kernel-chain-actions">
+									<button type="button" class="btn btn-secondary" id="kernelChainParseBtn"
+										onclick="parseKernelChainCustomNodes()">解析并追加</button>
+									<button type="button" class="btn btn-secondary" id="kernelChainClearYamlBtn"
+										onclick="clearKernelChainCustomYaml()">清空输入</button>
+									<span class="kernel-chain-status" id="kernelChainParseStatus"></span>
+								</div>
+							</div>
+							<div class="form-group">
+								<label>已保存的自定义落地（<span id="kernelChainCustomCount">0</span>）</label>
+								<div id="kernelChainCustomList" class="kernel-chain-list"></div>
+							</div>
+						</div>
+					</div>
+
 					<div class="module-footer">
 						<div class="btn-group">
 							<button type="button" class="btn btn-secondary" onclick="cancelEdit('convert')" disabled
@@ -22989,6 +23037,184 @@
 					.btn {
 						width: 100%
 					}
+				}
+
+				/* ==================== 内核链式（客户端实现链式代理） ==================== */
+				#kernelChainSection {
+					margin-top: 8px;
+					padding-top: 16px;
+					border-top: 1px dashed #e5e7eb;
+				}
+
+				html.dark-mode #kernelChainSection {
+					border-top-color: rgba(255, 255, 255, 0.12);
+				}
+
+				.inline-hint-note {
+					display: inline-flex;
+					align-items: center;
+					height: 22px;
+					padding: 0 9px;
+					border-radius: 999px;
+					background: rgba(99, 102, 241, 0.10);
+					color: #6366f1;
+					font-size: 11.5px;
+					font-weight: 600;
+					letter-spacing: .2px;
+					white-space: nowrap;
+				}
+
+				html.dark-mode .inline-hint-note {
+					background: rgba(129, 140, 248, 0.18);
+					color: #a5b4fc;
+				}
+
+				#kernelChainModeHelp {
+					margin-top: 8px;
+					font-size: 13px;
+					line-height: 1.6;
+					color: #6b7280;
+				}
+
+				html.dark-mode #kernelChainModeHelp {
+					color: #9ca3af;
+				}
+
+				#kernelChainCustomYaml {
+					min-height: 150px;
+					font-family: 'Monaco', 'Courier New', monospace;
+					font-size: 13px;
+					line-height: 1.5;
+				}
+
+				.kernel-chain-actions {
+					display: flex;
+					align-items: center;
+					gap: 10px;
+					margin-top: 10px;
+					flex-wrap: wrap;
+				}
+
+				.kernel-chain-actions .btn {
+					width: auto;
+					padding: 8px 16px;
+					font-size: 14px;
+				}
+
+				.kernel-chain-status {
+					font-size: 13px;
+					color: #6b7280;
+					line-height: 1.5;
+				}
+
+				.kernel-chain-status.is-ok {
+					color: #059669;
+				}
+
+				.kernel-chain-status.is-error {
+					color: #dc2626;
+				}
+
+				html.dark-mode .kernel-chain-status {
+					color: #9ca3af;
+				}
+
+				html.dark-mode .kernel-chain-status.is-ok {
+					color: #34d399;
+				}
+
+				html.dark-mode .kernel-chain-status.is-error {
+					color: #f87171;
+				}
+
+				.kernel-chain-list {
+					display: flex;
+					flex-direction: column;
+					gap: 8px;
+				}
+
+				.kernel-chain-item {
+					display: flex;
+					align-items: center;
+					justify-content: space-between;
+					gap: 10px;
+					padding: 10px 12px;
+					border: 1px solid #e5e7eb;
+					border-radius: 10px;
+					background: #f9fafb;
+				}
+
+				html.dark-mode .kernel-chain-item {
+					border-color: rgba(255, 255, 255, 0.12);
+					background: rgba(255, 255, 255, 0.04);
+				}
+
+				.kernel-chain-item-main {
+					display: flex;
+					flex-direction: column;
+					gap: 2px;
+					min-width: 0;
+				}
+
+				.kernel-chain-item-name {
+					font-size: 14px;
+					font-weight: 600;
+					color: #1f2937;
+					overflow: hidden;
+					text-overflow: ellipsis;
+					white-space: nowrap;
+				}
+
+				html.dark-mode .kernel-chain-item-name {
+					color: #f3f4f6;
+				}
+
+				.kernel-chain-item-meta {
+					font-size: 12px;
+					color: #6b7280;
+					overflow: hidden;
+					text-overflow: ellipsis;
+					white-space: nowrap;
+				}
+
+				html.dark-mode .kernel-chain-item-meta {
+					color: #9ca3af;
+				}
+
+				.kernel-chain-item-remove {
+					flex: none;
+					padding: 6px 12px;
+					border: 1px solid #fecaca;
+					border-radius: 8px;
+					background: #fff;
+					color: #dc2626;
+					font-size: 13px;
+					cursor: pointer;
+					transition: all .2s ease;
+				}
+
+				.kernel-chain-item-remove:hover {
+					background: #fef2f2;
+				}
+
+				html.dark-mode .kernel-chain-item-remove {
+					border-color: rgba(248, 113, 113, 0.4);
+					background: rgba(248, 113, 113, 0.08);
+					color: #fca5a5;
+				}
+
+				.kernel-chain-empty {
+					padding: 10px 12px;
+					border: 1px dashed #e5e7eb;
+					border-radius: 10px;
+					font-size: 13px;
+					color: #9ca3af;
+					text-align: center;
+				}
+
+				html.dark-mode .kernel-chain-empty {
+					border-color: rgba(255, 255, 255, 0.12);
+					color: #6b7280;
 				}
 			</style>
 		</head>
@@ -30870,6 +31096,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			document.getElementById('subConfig').value = currentConfig.订阅转换配置?.SUBCONFIG || '';
 			document.getElementById('emoji').checked = currentConfig.订阅转换配置?.SUBEMOJI || false;
 			syncSubListOption();
+			syncKernelChainSection();
 
 			// 消息通知设置 - 兼容两种config结构
 			// 优先读取 TG 字段，如果没有则读取 通知.Telegram
@@ -36212,6 +36439,165 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			}
 		});
 
+		// ==================== 内核链式（客户端实现链式代理） ====================
+		// 模式语义与后端 worker_main.js 一致：
+		//   off       禁用（Worker 内部链式，现状）
+		//   sub-proxy 仅订阅链接 &proxy= 的落地启用
+		//   sub-all   订阅链接上的所有落地（&proxy= + 节点备注 $协议://）启用
+		//   custom    仅自定义 proxy（下方自定义落地列表）启用
+		//   all       全局（订阅链接全部落地 + 自定义落地 + 全局 proxyip）
+		const KERNEL_CHAIN_MODES = ['off', 'sub-proxy', 'sub-all', 'custom', 'all'];
+		const KERNEL_CHAIN_MODE_HELP = {
+			'off': '禁用：链式代理仍由 Worker 拨号（&proxy= / 节点备注 $协议://），订阅内容与现状一致。',
+			'sub-proxy': '仅订阅链接上的 proxy 落地启用：&proxy= 交给客户端内核（写 dialer-proxy / detour），节点备注里的 $协议:// 仍由 Worker 拨号。',
+			'sub-all': '订阅链接上的所有落地启用：&proxy= 与节点备注 $协议:// 全部交给客户端内核；turn / sstp 客户端无对应出站，自动回退 Worker 拨号。',
+			'custom': '仅自定义 proxy 启用：只有下方「自定义落地」列表里的节点交给客户端内核，订阅链接上的 &proxy= / $协议:// 仍由 Worker 拨号。',
+			'all': '全局：订阅链接上的全部落地 + 自定义落地都交给客户端内核；公共 proxyip 也搬到客户端（前置节点 server 统一替换为反代IP，不再走 Worker 的 /video/proxyip/ 动态兜底）。',
+		};
+		let kernelChainParseSeq = 0;
+
+		function getKernelChainConfig() {
+			if (!currentConfig.内核链式 || typeof currentConfig.内核链式 !== 'object') {
+				currentConfig.内核链式 = { 模式: 'off', 自定义落地: [] };
+			}
+			if (!KERNEL_CHAIN_MODES.includes(currentConfig.内核链式.模式)) currentConfig.内核链式.模式 = 'off';
+			if (!Array.isArray(currentConfig.内核链式.自定义落地)) currentConfig.内核链式.自定义落地 = [];
+			return currentConfig.内核链式;
+		}
+
+		function kernelChainEsc(value) {
+			return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+		}
+
+		function updateKernelChainHelp() {
+			const modeSel = document.getElementById('kernelChainMode');
+			const helpEl = document.getElementById('kernelChainModeHelp');
+			if (!modeSel || !helpEl) return;
+			helpEl.textContent = KERNEL_CHAIN_MODE_HELP[modeSel.value] || KERNEL_CHAIN_MODE_HELP.off;
+			const customWrap = document.getElementById('kernelChainCustomWrap');
+			if (customWrap) customWrap.style.display = (modeSel.value === 'custom' || modeSel.value === 'all') ? '' : 'none';
+		}
+
+		function renderKernelChainCustomList() {
+			const listEl = document.getElementById('kernelChainCustomList');
+			const countEl = document.getElementById('kernelChainCustomCount');
+			if (!listEl) return;
+			const cfg = getKernelChainConfig();
+			const list = cfg.自定义落地;
+			if (countEl) countEl.textContent = String(list.length);
+			if (!list.length) {
+				listEl.innerHTML = '<div class="kernel-chain-empty">暂无自定义落地节点：在上方粘贴 YAML / JSON 后点「解析并追加」</div>';
+				return;
+			}
+			listEl.innerHTML = list.map((node, idx) => {
+				const name = kernelChainEsc(node.name || '未命名');
+				const meta = kernelChainEsc(`${String(node.type || '').toUpperCase()} · ${node.server || ''}:${node.port || ''}`);
+				return `<div class="kernel-chain-item"><div class="kernel-chain-item-main"><span class="kernel-chain-item-name" title="${name}">${name}</span><span class="kernel-chain-item-meta" title="${meta}">${meta}</span></div><button type="button" class="kernel-chain-item-remove" data-kc-index="${idx}" onclick="removeKernelChainCustomNode(${idx})">移除</button></div>`;
+			}).join('');
+		}
+
+		// 渲染 / 回填 内核链式 区块（renderUI、cancelEdit 都调用）
+		function syncKernelChainSection() {
+			const section = document.getElementById('kernelChainSection');
+			const modeSel = document.getElementById('kernelChainMode');
+			if (!section || !modeSel) return;
+			// 后端不支持（旧版没有 内核链式 字段）时隐藏整个区块，避免写入无意义配置
+			const hasField = currentConfig.内核链式 !== undefined;
+			section.style.display = hasField ? '' : 'none';
+			if (!hasField) return;
+			const cfg = getKernelChainConfig();
+			modeSel.value = cfg.模式;
+			updateKernelChainHelp();
+			renderKernelChainCustomList();
+		}
+
+		function onKernelChainModeChange() {
+			const modeSel = document.getElementById('kernelChainMode');
+			if (!modeSel) return;
+			getKernelChainConfig().模式 = KERNEL_CHAIN_MODES.includes(modeSel.value) ? modeSel.value : 'off';
+			updateKernelChainHelp();
+			markModified('convert');
+		}
+
+		function setKernelChainParseStatus(text, kind) {
+			const el = document.getElementById('kernelChainParseStatus');
+			if (!el) return;
+			el.textContent = text || '';
+			el.classList.remove('is-ok', 'is-error');
+			if (kind === 'ok') el.classList.add('is-ok');
+			if (kind === 'error') el.classList.add('is-error');
+		}
+
+		function clearKernelChainCustomYaml() {
+			const ta = document.getElementById('kernelChainCustomYaml');
+			if (ta) ta.value = '';
+			setKernelChainParseStatus('', '');
+		}
+
+		function removeKernelChainCustomNode(idx) {
+			const cfg = getKernelChainConfig();
+			if (!Number.isInteger(idx) || idx < 0 || idx >= cfg.自定义落地.length) return;
+			const removed = cfg.自定义落地.splice(idx, 1)[0];
+			renderKernelChainCustomList();
+			setKernelChainParseStatus(`已移除：${removed && removed.name ? removed.name : '节点'}`, 'ok');
+			markModified('convert');
+		}
+
+		// 调用后端 /admin/parse-proxies 解析粘贴的 YAML/JSON/Base64，并追加到自定义落地列表
+		async function parseKernelChainCustomNodes() {
+			const ta = document.getElementById('kernelChainCustomYaml');
+			const btn = document.getElementById('kernelChainParseBtn');
+			if (!ta) return;
+			const text = String(ta.value || '').trim();
+			if (!text) { setKernelChainParseStatus('请先粘贴 mihomo YAML / JSON 节点内容', 'error'); return; }
+			if (text.length > 512 * 1024) { setKernelChainParseStatus('内容过大（上限 512KB）', 'error'); return; }
+			const seq = ++kernelChainParseSeq;
+			if (btn) btn.disabled = true;
+			setKernelChainParseStatus('解析中…', '');
+			try {
+				const response = await fetch('/admin/parse-proxies', {
+					method: 'POST',
+					headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+					body: text
+				});
+				let data = null;
+				try { data = await response.json(); } catch (_) { data = null; }
+				if (seq !== kernelChainParseSeq) return;
+				if (!response.ok || !data || !data.ok) {
+					const err = (data && data.error) || `HTTP ${response.status}`;
+					const rejected = (data && Array.isArray(data.rejected) && data.rejected.length) ? `（无效：${data.rejected.slice(0, 3).join('、')}）` : '';
+					setKernelChainParseStatus('❌ ' + err + rejected, 'error');
+					return;
+				}
+				const cfg = getKernelChainConfig();
+				const existing = new Set(cfg.自定义落地.map((n) => String(n.name || '')));
+				let added = 0, skipped = 0;
+				for (const node of (data.nodes || [])) {
+					if (!node || !node.type || !node.server || !node.port) continue;
+					let name = String(node.name || `${node.type} ${node.server}:${node.port}`).trim();
+					let base = name, n = 2;
+					while (existing.has(name)) name = `${base} #${n++}`;
+					existing.add(name);
+					cfg.自定义落地.push({ ...node, name });
+					added++;
+				}
+				const rejected = Array.isArray(data.rejected) ? data.rejected : [];
+				renderKernelChainCustomList();
+				ta.value = '';
+				if (added > 0) {
+					markModified('convert');
+					setKernelChainParseStatus(`✅ 已追加 ${added} 个节点${skipped ? `，跳过 ${skipped} 个` : ''}${rejected.length ? `，无效 ${rejected.length} 个` : ''}`, 'ok');
+				} else {
+					setKernelChainParseStatus('❌ 未解析出有效节点' + (rejected.length ? `（无效：${rejected.slice(0, 3).join('、')}）` : ''), 'error');
+				}
+			} catch (error) {
+				if (seq !== kernelChainParseSeq) return;
+				setKernelChainParseStatus('❌ 解析请求失败：' + (error && error.message ? error.message : error), 'error');
+			} finally {
+				if (btn && seq === kernelChainParseSeq) btn.disabled = false;
+			}
+		}
+
 		async function saveConvert() {
 			const hasSubList = currentConfig.订阅转换配置?.SUBLIST !== undefined;
 			const hasUDP = currentConfig.订阅转换配置?.UDP !== undefined;
@@ -36245,6 +36631,20 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			}
 			if (hasEXPAND) {
 				currentConfig.订阅转换配置.EXPAND = document.getElementById('expand').checked;
+			}
+
+			// 内核链式（仅当后端字段存在时写入，避免低版本后端写入无意义字段）
+			if (currentConfig.内核链式 !== undefined) {
+				const modeSel = document.getElementById('kernelChainMode');
+				const mode = modeSel && KERNEL_CHAIN_MODES.includes(modeSel.value) ? modeSel.value : 'off';
+				const cfg = getKernelChainConfig();
+				currentConfig.内核链式 = {
+					...(cfg || {}),
+					模式: mode,
+					自定义落地: Array.isArray(cfg?.自定义落地) ? cfg.自定义落地.map((n) => ({ ...n })) : [],
+				};
+				// 已保存列表里的原始对象只保留规整字段（name/type/server/port + 协议字段）
+				currentConfig.内核链式.自定义落地 = currentConfig.内核链式.自定义落地.filter((n) => n && typeof n === 'object' && n.type && n.server && n.port);
 			}
 
 			await saveConfigToServer('convert');
@@ -36364,6 +36764,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				syncSubListOption();
 				// 重新填充下拉框以恢复正确的选中状态
 				populateSubConfigSelect();
+				syncKernelChainSection();
 			}
 
 			modifiedSections.delete(section);
@@ -40970,6 +41371,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 					document.getElementById('subConfig').value = currentConfig.订阅转换配置?.SUBCONFIG || '';
 					document.getElementById('emoji').checked = currentConfig.订阅转换配置?.SUBEMOJI || false;
 					syncSubListOption();
+					syncKernelChainSection();
 				}
 			}
 
