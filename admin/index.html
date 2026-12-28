@@ -20356,50 +20356,74 @@
 						</div>
 					</div>
 
-					<!-- 内核链式（客户端实现链式代理） -->
-					<div id="kernelChainSection" style="display: none;">
-						<div class="form-group">
-							<div class="label-with-hint">
-								<label for="kernelChainMode">链式代理实现</label>
-								<span class="inline-hint-note" title="由客户端内核完成链式拨号（mihomo 写 dialer-proxy，sing-box 写 detour）；仅 Clash/Mihomo 与 Sing-box 目标生效">mihomo / sing-box</span>
-							</div>
-							<div class="input-wrapper">
-								<select id="kernelChainMode" title="链式代理实现" onchange="onKernelChainModeChange()">
-									<option value="off">禁用（Worker 内部链式，现状）</option>
-									<option value="sub-proxy">仅订阅链接上的 proxy 落地启用</option>
-									<option value="sub-all">订阅链接上的所有落地启用</option>
-									<option value="custom">仅自定义 proxy 启用</option>
-									<option value="all">全局（全部落地 + 全局 proxyip）</option>
-								</select>
-							</div>
-							<div class="field-help" id="kernelChainModeHelp">禁用：链式代理仍由 Worker 拨号（&proxy= / 节点备注 $协议://），订阅内容与现状一致。</div>
+					<!-- 内核链式（客户端实现链式代理）：布局与交互对齐 Warp.yaml 的「自定义落地代理」 -->
+					<div id="kernelChainSection" class="kc-section" style="display: none;">
+						<div class="kc-field">
+							<label class="kc-label" for="kernelChainMode">链式代理实现 <span class="kc-label-tag">mihomo / sing-box</span></label>
+							<select id="kernelChainMode" class="kc-input" title="链式代理实现" onchange="onKernelChainModeChange()">
+								<option value="off">禁用（Worker 内部链式，现状）</option>
+								<option value="sub-proxy">仅订阅链接上的 proxy 落地启用</option>
+								<option value="sub-all">订阅链接上的所有落地启用</option>
+								<option value="custom">仅自定义 proxy 启用</option>
+								<option value="all">全局（全部落地 + 全局 proxyip）</option>
+							</select>
+							<p class="kc-hint" id="kernelChainModeHelp">禁用：链式代理仍由 Worker 拨号（&proxy= / 节点备注 $协议://），订阅内容与现状一致。</p>
 						</div>
 
 						<div id="kernelChainCustomWrap" style="display: none;">
-							<div class="form-group">
-								<label for="kernelChainCustomYaml">自定义落地节点（YAML / JSON，支持整份 mihomo 配置或节点数组 / 单个节点）</label>
-								<div class="input-wrapper">
-									<textarea id="kernelChainCustomYaml" rows="8" spellcheck="false" placeholder="proxies:
-  - name: 🇯🇵 东京 HY2
-    type: hysteria2
-    server: jp.example.net
-    port: 443
-    password: '...'
-    sni: jp.example.net"
-										title="粘贴 mihomo 风格的节点 YAML/JSON；点「解析并追加」写入自定义落地列表"
-										oninput="markModified('convert')"></textarea>
+							<div class="kc-field">
+								<label class="kc-label">自定义落地代理（mihomo 多协议：SOCKS5 / HTTP / VLESS / VMess / Trojan / SS / SSR / Snell / Hysteria2 / TUIC / WireGuard / AnyTLS / SSH 等）</label>
+								<div class="kc-proxy-form">
+									<div class="kc-proxy-row">
+										<input type="text" id="kc-proxy-name" class="kc-input" placeholder="落地名称（如 美国住宅）" spellcheck="false">
+										<select id="kc-proxy-type" class="kc-input" title="协议类型">
+											<option value="socks5">socks5</option>
+											<option value="http">http</option>
+											<option value="vless">vless</option>
+											<option value="vmess">vmess</option>
+											<option value="trojan">trojan</option>
+											<option value="ss">ss</option>
+											<option value="ssr">ssr</option>
+											<option value="snell">snell</option>
+											<option value="hysteria2">hysteria2</option>
+											<option value="hysteria">hysteria</option>
+											<option value="tuic">tuic</option>
+											<option value="wireguard">wireguard</option>
+											<option value="anytls">anytls</option>
+											<option value="ssh">ssh</option>
+											<option value="masque">masque</option>
+											<option value="naive">naive</option>
+											<option value="mieru">mieru</option>
+											<option value="gost-relay">gost-relay</option>
+											<option value="openvpn">openvpn</option>
+											<option value="shadowquic">shadowquic</option>
+											<option value="trusttunnel">trusttunnel</option>
+											<option value="sudoku">sudoku</option>
+											<option value="tailscale">tailscale</option>
+											<option value="zerotier">zerotier</option>
+											<option value="easytier">easytier</option>
+										</select>
+									</div>
+									<div class="kc-proxy-row">
+										<input type="text" id="kc-proxy-server" class="kc-input" placeholder="服务器 IP / 域名" spellcheck="false">
+										<input type="number" id="kc-proxy-port" class="kc-input kc-input-port" min="1" max="65535" placeholder="端口">
+									</div>
+									<div id="kc-proxy-fields" class="kc-proxy-fields"></div>
+									<button type="button" class="kc-btn kc-proxy-add" id="kc-proxy-add" onclick="kcAddCustomProxy()">＋ 添加到落地列表</button>
 								</div>
-								<div class="kernel-chain-actions">
-									<button type="button" class="btn btn-secondary" id="kernelChainParseBtn"
-										onclick="parseKernelChainCustomNodes()">解析并追加</button>
-									<button type="button" class="btn btn-secondary" id="kernelChainClearYamlBtn"
-										onclick="clearKernelChainCustomYaml()">清空输入</button>
-									<span class="kernel-chain-status" id="kernelChainParseStatus"></span>
-								</div>
-							</div>
-							<div class="form-group">
-								<label>已保存的自定义落地（<span id="kernelChainCustomCount">0</span>）</label>
-								<div id="kernelChainCustomList" class="kernel-chain-list"></div>
+								<div class="kc-proxy-list" id="kernelChainCustomList"></div>
+								<p class="kc-hint">自定义落地同样通过 dialer-proxy 由「⛓ 前置」拨出，出现在「🏠 落地选择」分组里。表单只显示所选协议常用字段；其余字段用 JSON 文本框填写（如 ws-opts / grpc-opts / reality-opts / plugin-opts）。</p>
+								<details class="kc-proxy-advanced">
+									<summary>高级：解析 mihomo 订阅 YAML（完整订阅 / 节点片段 / 订阅链接，支持一次多个节点）</summary>
+									<textarea id="kernelChainCustomYaml" class="kc-textarea kc-proxy-yaml" rows="8" spellcheck="false" placeholder="直接粘贴完整订阅 YAML 或节点片段，例如：&#10;proxies:&#10;  - name: JP-VLESS&#10;    type: vless&#10;    server: jp.example.net&#10;    port: 443&#10;    uuid: ...&#10;    tls: true&#10;    servername: jp.example.net&#10;    network: ws&#10;    ws-opts: {path: /ws, headers: {Host: jp.example.net}}"></textarea>
+									<div class="kc-proxy-yaml-url-row">
+										<input type="url" id="kernelChainYamlUrl" class="kc-input" placeholder="或填写订阅链接（http/https，返回完整 YAML 或 Base64 订阅均可）" spellcheck="false" autocomplete="off">
+									</div>
+									<button type="button" class="kc-btn kc-proxy-add" id="kernelChainParseBtn" onclick="parseKernelChainCustomNodes()">解析并添加到落地列表</button>
+									<div id="kernelChainParseStatus" class="kc-parse-result" hidden></div>
+									<p class="kc-hint">文本框有内容时优先解析粘贴内容；文本框为空时按上面的链接拉取（15 秒超时，上限 512 KB）。支持完整 mihomo / Clash 订阅（自动定位 <code>proxies:</code> 区块并忽略 <code>proxy-groups:</code> / <code>rules:</code> 等）、仅 <code>proxies:</code> 头 + 节点列表、一个或多个 <code>- name:</code> 节点片段，以及 Base64 编码的订阅。</p>
+								</details>
+								<p class="kc-hint" id="kernelChainCustomCountLine">已保存的自定义落地：<span id="kernelChainCustomCount">0</span> / 32</p>
 							</div>
 						</div>
 					</div>
@@ -23039,183 +23063,417 @@
 					}
 				}
 
-				/* ==================== 内核链式（客户端实现链式代理） ==================== */
-				#kernelChainSection {
-					margin-top: 8px;
-					padding-top: 16px;
-					border-top: 1px dashed #e5e7eb;
-				}
+				/* ==================== 内核链式（客户端实现链式代理）：Warp.yaml 风格 ==================== */
+/* 独立 kc-* 命名空间：不复用 .form-group（其 200px 标签网格会把控件挤到第二列）；全部显式指定颜色以适配深浅主题 */
+.kc-section {
+	margin-top: 14px;
+	padding-top: 16px;
+	border-top: 1px dashed #e5e7eb;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	font-family: var(--rf-font-family-6);
+	text-align: left;
+}
 
-				html.dark-mode #kernelChainSection {
-					border-top-color: rgba(255, 255, 255, 0.12);
-				}
+html.dark-mode .kc-section {
+	border-top-color: rgba(255, 255, 255, 0.12);
+}
 
-				.inline-hint-note {
-					display: inline-flex;
-					align-items: center;
-					height: 22px;
-					padding: 0 9px;
-					border-radius: 999px;
-					background: rgba(99, 102, 241, 0.10);
-					color: #6366f1;
-					font-size: 11.5px;
-					font-weight: 600;
-					letter-spacing: .2px;
-					white-space: nowrap;
-				}
+.kc-field {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
 
-				html.dark-mode .inline-hint-note {
-					background: rgba(129, 140, 248, 0.18);
-					color: #a5b4fc;
-				}
+.kc-label {
+	display: block;
+	font-size: 13px;
+	font-weight: 650;
+	line-height: 1.5;
+	color: #374151;
+	letter-spacing: .2px;
+}
 
-				#kernelChainModeHelp {
-					margin-top: 8px;
-					font-size: 13px;
-					line-height: 1.6;
-					color: #6b7280;
-				}
+html.dark-mode .kc-label {
+	color: #e5e7eb;
+}
 
-				html.dark-mode #kernelChainModeHelp {
-					color: #9ca3af;
-				}
+.kc-label-tag {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: rgba(99, 102, 241, 0.10);
+	color: #6366f1;
+	font-size: 11px;
+	font-weight: 600;
+	vertical-align: 1px;
+}
 
-				#kernelChainCustomYaml {
-					min-height: 150px;
-					font-family: 'Monaco', 'Courier New', monospace;
-					font-size: 13px;
-					line-height: 1.5;
-				}
+html.dark-mode .kc-label-tag {
+	background: rgba(129, 140, 248, 0.18);
+	color: #a5b4fc;
+}
 
-				.kernel-chain-actions {
-					display: flex;
-					align-items: center;
-					gap: 10px;
-					margin-top: 10px;
-					flex-wrap: wrap;
-				}
+.kc-hint {
+	margin: 0;
+	font-size: 12.5px;
+	line-height: 1.65;
+	color: #6b7280;
+}
 
-				.kernel-chain-actions .btn {
-					width: auto;
-					padding: 8px 16px;
-					font-size: 14px;
-				}
+html.dark-mode .kc-hint {
+	color: #9ca3af;
+}
 
-				.kernel-chain-status {
-					font-size: 13px;
-					color: #6b7280;
-					line-height: 1.5;
-				}
+.kc-hint code {
+	padding: 1px 5px;
+	border-radius: 4px;
+	background: rgba(127, 127, 127, 0.12);
+	font-family: 'Monaco', 'Courier New', monospace;
+	font-size: 12px;
+}
 
-				.kernel-chain-status.is-ok {
-					color: #059669;
-				}
+/* 输入控件：覆盖 .module .form-group input 的 !important 样式 */
+.kc-input,
+.kc-textarea {
+	display: block;
+	width: 100%;
+	min-height: 38px;
+	padding: 8px 10px;
+	border: 1px solid #d1d5db !important;
+	border-radius: 9px;
+	background: #fff !important;
+	color: #1f2937 !important;
+	font: inherit;
+	font-size: 13px;
+	line-height: 1.45;
+	outline: none;
+	box-sizing: border-box;
+	transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
 
-				.kernel-chain-status.is-error {
-					color: #dc2626;
-				}
+html.dark-mode .kc-input,
+html.dark-mode .kc-textarea {
+	background: #2a2a2a !important;
+	color: #e5e5e5 !important;
+	border-color: #444444 !important;
+}
 
-				html.dark-mode .kernel-chain-status {
-					color: #9ca3af;
-				}
+.kc-input:focus,
+.kc-textarea:focus {
+	border-color: #faab41 !important;
+	box-shadow: 0 0 0 3px rgba(250, 171, 65, 0.15);
+}
 
-				html.dark-mode .kernel-chain-status.is-ok {
-					color: #34d399;
-				}
+.kc-input::placeholder,
+.kc-textarea::placeholder {
+	color: #9ca3af;
+}
 
-				html.dark-mode .kernel-chain-status.is-error {
-					color: #f87171;
-				}
+html.dark-mode .kc-input::placeholder,
+html.dark-mode .kc-textarea::placeholder {
+	color: #6b7280;
+}
 
-				.kernel-chain-list {
-					display: flex;
-					flex-direction: column;
-					gap: 8px;
-				}
+.kc-textarea {
+	min-height: 110px;
+	resize: vertical;
+	font-family: 'Monaco', 'Courier New', monospace;
+	font-size: 12px;
+	white-space: pre;
+	overflow-x: auto;
+}
 
-				.kernel-chain-item {
-					display: flex;
-					align-items: center;
-					justify-content: space-between;
-					gap: 10px;
-					padding: 10px 12px;
-					border: 1px solid #e5e7eb;
-					border-radius: 10px;
-					background: #f9fafb;
-				}
+.kc-input-port {
+	max-width: 110px;
+}
 
-				html.dark-mode .kernel-chain-item {
-					border-color: rgba(255, 255, 255, 0.12);
-					background: rgba(255, 255, 255, 0.04);
-				}
+/* 多协议动态表单 */
+.kc-proxy-form {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
 
-				.kernel-chain-item-main {
-					display: flex;
-					flex-direction: column;
-					gap: 2px;
-					min-width: 0;
-				}
+.kc-proxy-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 140px;
+	gap: 8px;
+}
 
-				.kernel-chain-item-name {
-					font-size: 14px;
-					font-weight: 600;
-					color: #1f2937;
-					overflow: hidden;
-					text-overflow: ellipsis;
-					white-space: nowrap;
-				}
+.kc-proxy-row:has(.kc-input-port) {
+	grid-template-columns: minmax(0, 1fr) 110px;
+}
 
-				html.dark-mode .kernel-chain-item-name {
-					color: #f3f4f6;
-				}
+.kc-proxy-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
 
-				.kernel-chain-item-meta {
-					font-size: 12px;
-					color: #6b7280;
-					overflow: hidden;
-					text-overflow: ellipsis;
-					white-space: nowrap;
-				}
+.kc-proxy-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
 
-				html.dark-mode .kernel-chain-item-meta {
-					color: #9ca3af;
-				}
+.kc-proxy-field .kc-checkbox {
+	width: 16px;
+	height: 16px;
+	accent-color: #f6821f;
+}
 
-				.kernel-chain-item-remove {
-					flex: none;
-					padding: 6px 12px;
-					border: 1px solid #fecaca;
-					border-radius: 8px;
-					background: #fff;
-					color: #dc2626;
-					font-size: 13px;
-					cursor: pointer;
-					transition: all .2s ease;
-				}
+.kc-proxy-field .kc-textarea {
+	min-height: 56px;
+	white-space: pre-wrap;
+}
 
-				.kernel-chain-item-remove:hover {
-					background: #fef2f2;
-				}
+.kc-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 36px;
+	height: 36px;
+	padding: 0 14px;
+	border: 1px solid #d1d5db;
+	border-radius: 9px;
+	background: #f9fafb;
+	color: #374151;
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: all 0.18s ease;
+	box-sizing: border-box;
+}
 
-				html.dark-mode .kernel-chain-item-remove {
-					border-color: rgba(248, 113, 113, 0.4);
-					background: rgba(248, 113, 113, 0.08);
-					color: #fca5a5;
-				}
+.kc-btn:hover:not(:disabled) {
+	border-color: #faab41;
+	background: #fff7ed;
+	color: #c2410c;
+}
 
-				.kernel-chain-empty {
-					padding: 10px 12px;
-					border: 1px dashed #e5e7eb;
-					border-radius: 10px;
-					font-size: 13px;
-					color: #9ca3af;
-					text-align: center;
-				}
+.kc-btn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
 
-				html.dark-mode .kernel-chain-empty {
-					border-color: rgba(255, 255, 255, 0.12);
-					color: #6b7280;
-				}
+html.dark-mode .kc-btn {
+	background: rgba(255, 255, 255, 0.05);
+	border-color: rgba(255, 255, 255, 0.14);
+	color: #e5e7eb;
+}
+
+html.dark-mode .kc-btn:hover:not(:disabled) {
+	border-color: #faab41;
+	background: rgba(250, 171, 65, 0.12);
+	color: #fdba74;
+}
+
+.kc-proxy-add {
+	align-self: stretch;
+	width: 100%;
+}
+
+/* 已保存列表 */
+.kc-proxy-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 2px;
+}
+
+.kc-proxy-empty {
+	padding: 8px 2px;
+	color: #9ca3af;
+	font-size: 12px;
+}
+
+.kc-proxy-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border: 1px solid #e5e7eb;
+	border-radius: 9px;
+	background: #f9fafb;
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+html.dark-mode .kc-proxy-item {
+	border-color: rgba(255, 255, 255, 0.10);
+	background: rgba(255, 255, 255, 0.04);
+}
+
+.kc-proxy-item-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.kc-proxy-item-name {
+	color: #111827;
+	font-weight: 650;
+	overflow-wrap: anywhere;
+}
+
+html.dark-mode .kc-proxy-item-name {
+	color: #f3f4f6;
+}
+
+.kc-proxy-item-addr {
+	color: #6b7280;
+	font-family: 'Monaco', 'Courier New', monospace;
+	font-size: 11px;
+	overflow-wrap: anywhere;
+}
+
+.kc-proxy-item-addr + .kc-proxy-item-addr {
+	font-size: 10.5px;
+	opacity: 0.85;
+}
+
+html.dark-mode .kc-proxy-item-addr {
+	color: #9ca3af;
+}
+
+.kc-proxy-item-remove {
+	flex: none;
+	padding: 4px 9px;
+	border: 1px solid #e5e7eb;
+	border-radius: 7px;
+	background: transparent;
+	color: #6b7280;
+	font: inherit;
+	font-size: 11.5px;
+	cursor: pointer;
+	transition: all 0.18s ease;
+}
+
+.kc-proxy-item-remove:hover {
+	border-color: rgba(179, 38, 30, 0.35);
+	color: #b91c1c;
+}
+
+html.dark-mode .kc-proxy-item-remove {
+	border-color: rgba(255, 255, 255, 0.14);
+	color: #9ca3af;
+}
+
+html.dark-mode .kc-proxy-item-remove:hover {
+	border-color: rgba(248, 113, 113, 0.45);
+	color: #fca5a5;
+}
+
+/* 高级 YAML 折叠区 */
+.kc-proxy-advanced {
+	margin-top: 4px;
+	padding: 8px 10px;
+	border: 1px solid #e5e7eb;
+	border-radius: 9px;
+	background: #f9fafb;
+}
+
+html.dark-mode .kc-proxy-advanced {
+	border-color: rgba(255, 255, 255, 0.10);
+	background: rgba(255, 255, 255, 0.03);
+}
+
+.kc-proxy-advanced summary {
+	cursor: pointer;
+	font-size: 12.5px;
+	font-weight: 600;
+	color: #4b5563;
+	user-select: none;
+}
+
+.kc-proxy-advanced[open] summary {
+	color: #111827;
+	margin-bottom: 8px;
+}
+
+html.dark-mode .kc-proxy-advanced summary {
+	color: #9ca3af;
+}
+
+html.dark-mode .kc-proxy-advanced[open] summary {
+	color: #f3f4f6;
+}
+
+.kc-proxy-yaml {
+	margin-bottom: 8px;
+	min-height: 150px;
+}
+
+.kc-proxy-yaml-url-row {
+	margin-bottom: 8px;
+}
+
+/* 解析反馈面板（对齐 Warp.yaml 的 .cfg-parse-result） */
+.kc-parse-result {
+	margin: 8px 0 4px;
+	padding: 9px 11px;
+	border: 1px solid #e5e7eb;
+	border-radius: 9px;
+	background: #f9fafb;
+	font-size: 12px;
+	line-height: 1.55;
+}
+
+.kc-parse-result.is-ok {
+	border-color: rgba(21, 122, 102, 0.35);
+	background: rgba(21, 122, 102, 0.08);
+}
+
+.kc-parse-result.is-warn {
+	border-color: rgba(154, 90, 8, 0.35);
+	background: rgba(154, 90, 8, 0.08);
+}
+
+.kc-parse-result.is-err {
+	border-color: rgba(179, 38, 30, 0.30);
+	background: rgba(179, 38, 30, 0.07);
+}
+
+.kc-parse-result-title {
+	font-weight: 650;
+	color: #111827;
+	overflow-wrap: anywhere;
+}
+
+html.dark-mode .kc-parse-result-title {
+	color: #f3f4f6;
+}
+
+.kc-parse-result-list {
+	margin: 4px 0 0;
+	padding-left: 18px;
+	color: #4b5563;
+	overflow-wrap: anywhere;
+}
+
+html.dark-mode .kc-parse-result-list {
+	color: #9ca3af;
+}
+
+.kc-parse-result-list li {
+	margin: 1px 0;
+}
+
+@media (max-width: 640px) {
+	.kc-proxy-row,
+	.kc-proxy-row:has(.kc-input-port) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 			</style>
 		</head>
 
@@ -36439,7 +36697,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			}
 		});
 
-		// ==================== 内核链式（客户端实现链式代理） ====================
+		// ==================== 内核链式（客户端实现链式代理）：对齐 Warp.yaml 的「自定义落地代理」 ====================
 		// 模式语义与后端 worker_main.js 一致：
 		//   off       禁用（Worker 内部链式，现状）
 		//   sub-proxy 仅订阅链接 &proxy= 的落地启用
@@ -36454,7 +36712,174 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			'custom': '仅自定义 proxy 启用：只有下方「自定义落地」列表里的节点交给客户端内核，订阅链接上的 &proxy= / $协议:// 仍由 Worker 拨号。',
 			'all': '全局：订阅链接上的全部落地 + 自定义落地都交给客户端内核；公共 proxyip 也搬到客户端（前置节点 server 统一替换为反代IP，不再走 Worker 的 /video/proxyip/ 动态兜底）。',
 		};
-		let kernelChainParseSeq = 0;
+		const KERNEL_CHAIN_MAX_CUSTOM = 32;
+
+		/** 协议类型 → 动态表单字段定义（name 对应代理对象的键名）。与 Warp.yaml 的 CUSTOM_PROXY_SCHEMAS 同源。 */
+		var KERNEL_CHAIN_SCHEMAS = {
+			socks5: [
+				{ key: 'username', label: '用户名（可选）' },
+				{ key: 'password', label: '密码（可选）', type: 'password' },
+				{ key: 'tls', label: '启用 TLS', type: 'checkbox' },
+				{ key: 'skip-cert-verify', label: '跳过证书校验', type: 'checkbox' },
+				{ key: 'udp', label: '启用 UDP', type: 'checkbox', value: true }
+			],
+			http: [
+				{ key: 'username', label: '用户名（可选）' },
+				{ key: 'password', label: '密码（可选）', type: 'password' },
+				{ key: 'tls', label: '启用 TLS（HTTPS）', type: 'checkbox' },
+				{ key: 'sni', label: 'SNI（可选）' },
+				{ key: 'skip-cert-verify', label: '跳过证书校验', type: 'checkbox' }
+			],
+			vless: [
+				{ key: 'uuid', label: 'UUID', required: true },
+				{ key: 'flow', label: 'Flow（可选，如 xtls-rprx-vision）' },
+				{ key: 'network', label: '传输 network', type: 'select', options: ['tcp', 'ws', 'grpc', 'h2', 'http', 'xhttp'], value: 'tcp' },
+				{ key: 'tls', label: '启用 TLS', type: 'checkbox' },
+				{ key: 'servername', label: 'SNI / servername（可选）' },
+				{ key: 'client-fingerprint', label: 'TLS 指纹（可选，如 chrome）' },
+				{ key: 'skip-cert-verify', label: '跳过证书校验', type: 'checkbox' },
+				{ key: 'udp', label: '启用 UDP', type: 'checkbox', value: true },
+				{ key: 'ws-opts', label: 'ws-opts（JSON，可选，如 {"path":"/ws","headers":{"Host":"a.com"}}）', type: 'json' },
+				{ key: 'grpc-opts', label: 'grpc-opts（JSON，可选，如 {"grpc-service-name":"svc"}）', type: 'json' },
+				{ key: 'reality-opts', label: 'reality-opts（JSON，可选，如 {"public-key":"...","short-id":"..."}）', type: 'json' },
+				{ key: 'xhttp-opts', label: 'xhttp-opts（JSON，可选）', type: 'json' }
+			],
+			vmess: [
+				{ key: 'uuid', label: 'UUID', required: true },
+				{ key: 'alterId', label: 'alterId（默认 0）', type: 'number', value: 0 },
+				{ key: 'cipher', label: 'cipher（如 auto / aes-128-gcm）', value: 'auto' },
+				{ key: 'network', label: '传输 network', type: 'select', options: ['tcp', 'ws', 'grpc', 'h2', 'http'], value: 'tcp' },
+				{ key: 'tls', label: '启用 TLS', type: 'checkbox' },
+				{ key: 'servername', label: 'SNI / servername（可选）' },
+				{ key: 'client-fingerprint', label: 'TLS 指纹（可选）' },
+				{ key: 'skip-cert-verify', label: '跳过证书校验', type: 'checkbox' },
+				{ key: 'udp', label: '启用 UDP', type: 'checkbox', value: true },
+				{ key: 'ws-opts', label: 'ws-opts（JSON，可选）', type: 'json' },
+				{ key: 'grpc-opts', label: 'grpc-opts（JSON，可选）', type: 'json' }
+			],
+			trojan: [
+				{ key: 'password', label: '密码', required: true, type: 'password' },
+				{ key: 'sni', label: 'SNI（可选）' },
+				{ key: 'network', label: '传输 network', type: 'select', options: ['tcp', 'ws', 'grpc'], value: 'tcp' },
+				{ key: 'skip-cert-verify', label: '跳过证书校验', type: 'checkbox' },
+				{ key: 'client-fingerprint', label: 'TLS 指纹（可选）' },
+				{ key: 'udp', label: '启用 UDP', type: 'checkbox', value: true },
+				{ key: 'ws-opts', label: 'ws-opts（JSON，可选）', type: 'json' },
+				{ key: 'grpc-opts', label: 'grpc-opts（JSON，可选）', type: 'json' },
+				{ key: 'reality-opts', label: 'reality-opts（JSON，可选）', type: 'json' }
+			],
+			ss: [
+				{ key: 'cipher', label: '加密方式（如 aes-256-gcm / chacha20-ietf-poly1305 / 2022-blake3-aes-128-gcm）', required: true },
+				{ key: 'password', label: '密码', required: true, type: 'password' },
+				{ key: 'udp', label: '启用 UDP', type: 'checkbox', value: true },
+				{ key: 'plugin', label: 'plugin（可选，如 obfs / v2ray-plugin）' },
+				{ key: 'plugin-opts', label: 'plugin-opts（JSON，可选）', type: 'json' }
+			],
+			ssr: [
+				{ key: 'cipher', label: '加密方式（如 aes-128-cfb）', required: true },
+				{ key: 'password', label: '密码', required: true, type: 'password' },
+				{ key: 'protocol', label: 'protocol（如 origin / auth_aes128_md5）', required: true },
+				{ key: 'protocol-param', label: 'protocol-param（可选）' },
+				{ key: 'obfs', label: 'obfs（如 plain / tls1.2_ticket_auth）', required: true },
+				{ key: 'obfs-param', label: 'obfs-param（可选）' },
+				{ key: 'udp', label: '启用 UDP', type: 'checkbox', value: true }
+			],
+			snell: [
+				{ key: 'psk', label: 'PSK', required: true, type: 'password' },
+				{ key: 'version', label: 'version（如 3 / 4）', type: 'number', value: 4 },
+				{ key: 'udp', label: '启用 UDP', type: 'checkbox', value: true },
+				{ key: 'obfs-opts', label: 'obfs-opts（JSON，可选）', type: 'json' }
+			],
+			hysteria2: [
+				{ key: 'password', label: '密码', required: true, type: 'password' },
+				{ key: 'sni', label: 'SNI（可选）' },
+				{ key: 'obfs', label: 'obfs（可选，如 salamander）' },
+				{ key: 'obfs-password', label: 'obfs-password（可选）', type: 'password' },
+				{ key: 'skip-cert-verify', label: '跳过证书校验', type: 'checkbox' },
+				{ key: 'alpn', label: 'ALPN（逗号分隔，可选，如 h3）', type: 'list' }
+			],
+			hysteria: [
+				{ key: 'auth-str', label: 'auth-str（认证字符串）', required: true, type: 'password' },
+				{ key: 'sni', label: 'SNI（可选）' },
+				{ key: 'up', label: 'up（上行速率，如 100 Mbps）' },
+				{ key: 'down', label: 'down（下行速率，如 100 Mbps）' },
+				{ key: 'obfs', label: 'obfs（可选，如 xplus）' },
+				{ key: 'skip-cert-verify', label: '跳过证书校验', type: 'checkbox' },
+				{ key: 'alpn', label: 'ALPN（逗号分隔，可选）', type: 'list' }
+			],
+			tuic: [
+				{ key: 'uuid', label: 'UUID', required: true },
+				{ key: 'password', label: '密码（可选）', type: 'password' },
+				{ key: 'sni', label: 'SNI（可选）' },
+				{ key: 'congestion-controller', label: '拥塞控制（bbr / cubic / new_reno）', value: 'bbr' },
+				{ key: 'udp-relay-mode', label: 'UDP 中继模式（native / quic）', value: 'native' },
+				{ key: 'alpn', label: 'ALPN（逗号分隔，可选，如 h3）', type: 'list' },
+				{ key: 'reduce-rtt', label: '启用 0-RTT', type: 'checkbox' },
+				{ key: 'skip-cert-verify', label: '跳过证书校验', type: 'checkbox' }
+			],
+			wireguard: [
+				{ key: 'private-key', label: '私钥 private-key（32 字节 base64）', required: true, type: 'password' },
+				{ key: 'public-key', label: '对端公钥 public-key', required: true },
+				{ key: 'ip', label: '本端 IP（如 172.16.0.2）' },
+				{ key: 'mtu', label: 'MTU', type: 'number', value: 1280 },
+				{ key: 'reserved', label: 'reserved（逗号分隔 3 个数，如 1,2,3）', type: 'list-number' },
+				{ key: 'udp', label: '启用 UDP', type: 'checkbox', value: true }
+			],
+			anytls: [
+				{ key: 'password', label: '密码', required: true, type: 'password' },
+				{ key: 'sni', label: 'SNI（可选）' },
+				{ key: 'alpn', label: 'ALPN（逗号分隔，可选）', type: 'list' },
+				{ key: 'skip-cert-verify', label: '跳过证书校验', type: 'checkbox' },
+				{ key: 'client-fingerprint', label: 'TLS 指纹（可选）' }
+			],
+			ssh: [
+				{ key: 'username', label: '用户名', required: true },
+				{ key: 'password', label: '密码（可选）', type: 'password' },
+				{ key: 'private-key', label: '私钥 PEM（可选）', type: 'textarea' }
+			],
+			masque: [
+				{ key: 'private-key', label: '私钥 private-key', required: true, type: 'password' },
+				{ key: 'public-key', label: '对端公钥 public-key', required: true },
+				{ key: 'sni', label: 'SNI（可选）' },
+				{ key: 'network', label: 'network（h2 / quic）', value: 'h2' },
+				{ key: 'ip-stack', label: 'ip-stack（auto / gvisor / system）', value: 'auto' }
+			],
+			naive: [
+				{ key: 'username', label: '用户名（可选）' },
+				{ key: 'password', label: '密码（可选）', type: 'password' },
+				{ key: 'sni', label: 'SNI（可选）' },
+				{ key: 'protocol', label: '协议（可选）' }
+			],
+			mieru: [
+				{ key: 'username', label: '用户名', required: true },
+				{ key: 'password', label: '密码', required: true, type: 'password' },
+				{ key: 'transport', label: 'transport（TCP / UDP）', value: 'TCP' },
+				{ key: 'port-range', label: 'port-range（可选）' }
+			],
+			'gost-relay': [
+				{ key: 'username', label: '用户名（可选）' },
+				{ key: 'password', label: '密码（可选）', type: 'password' },
+				{ key: 'tls', label: '启用 TLS', type: 'checkbox' },
+				{ key: 'sni', label: 'SNI（可选）' }
+			],
+			openvpn: [
+				{ key: 'proto', label: 'proto（tcp / udp）', value: 'tcp' },
+				{ key: 'username', label: '用户名（可选）' },
+				{ key: 'password', label: '密码（可选）', type: 'password' },
+				{ key: 'cipher', label: 'cipher（可选）' },
+				{ key: 'auth', label: 'auth（可选）' }
+			],
+			shadowquic: [
+				{ key: 'username', label: '用户名（可选）' },
+				{ key: 'password', label: '密码（可选）', type: 'password' },
+				{ key: 'sni', label: 'SNI（可选）' },
+				{ key: 'congestion-controller', label: '拥塞控制（可选）' }
+			]
+		};
+
+		function kernelChainEsc(value) {
+			return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+		}
 
 		function getKernelChainConfig() {
 			if (!currentConfig.内核链式 || typeof currentConfig.内核链式 !== 'object') {
@@ -36465,8 +36890,229 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			return currentConfig.内核链式;
 		}
 
-		function kernelChainEsc(value) {
-			return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+		/** 协议类型 → 表单字段（无专用 schema 的类型给一个通用 JSON 字段）。 */
+		function kcSchemaForType(type) {
+			if (KERNEL_CHAIN_SCHEMAS[type]) return KERNEL_CHAIN_SCHEMAS[type];
+			return [{ key: '__json', label: '其余参数（JSON 对象，可选；字段需为 mihomo 该协议支持项）', type: 'json' }];
+		}
+
+		function kcCurrentProxyType() {
+			const sel = document.getElementById('kc-proxy-type');
+			return String(sel && sel.value || 'socks5').trim().toLowerCase() || 'socks5';
+		}
+
+		/** 根据协议类型渲染动态字段区（替换 #kc-proxy-fields 内容）。 */
+		function renderKcProxyTypeFields() {
+			const box = document.getElementById('kc-proxy-fields');
+			if (!box) return;
+			const type = kcCurrentProxyType();
+			const fields = kcSchemaForType(type);
+			box.innerHTML = '';
+			fields.forEach(function (f) {
+				const wrap = document.createElement('div');
+				wrap.className = 'kc-proxy-field';
+				const id = 'kc-proxy-field-' + f.key;
+				const label = document.createElement('label');
+				label.className = 'kc-label';
+				label.setAttribute('for', id);
+				label.textContent = f.label;
+				wrap.appendChild(label);
+				let input;
+				if (f.type === 'select') {
+					input = document.createElement('select');
+					input.className = 'kc-input';
+					(f.options || []).forEach(function (opt) {
+						const o = document.createElement('option');
+						o.value = opt; o.textContent = opt;
+						input.appendChild(o);
+					});
+					if (f.value !== undefined) input.value = String(f.value);
+				} else if (f.type === 'checkbox') {
+					input = document.createElement('input');
+					input.type = 'checkbox';
+					input.checked = f.value === true;
+					input.className = 'kc-checkbox';
+				} else if (f.type === 'textarea') {
+					input = document.createElement('textarea');
+					input.className = 'kc-textarea';
+					input.rows = 3;
+					input.spellcheck = false;
+				} else if (f.type === 'json') {
+					input = document.createElement('textarea');
+					input.className = 'kc-textarea';
+					input.rows = 2;
+					input.spellcheck = false;
+					input.placeholder = 'JSON 对象';
+				} else if (f.type === 'number') {
+					input = document.createElement('input');
+					input.type = 'number';
+					input.className = 'kc-input';
+					if (f.value !== undefined) input.value = String(f.value);
+				} else if (f.type === 'password') {
+					input = document.createElement('input');
+					input.type = 'password';
+					input.className = 'kc-input';
+					input.autocomplete = 'new-password';
+				} else {
+					input = document.createElement('input');
+					input.type = 'text';
+					input.className = 'kc-input';
+					input.spellcheck = false;
+					if (f.value !== undefined) input.value = String(f.value);
+				}
+				input.id = id;
+				input.setAttribute('data-proxy-key', f.key);
+				input.setAttribute('data-proxy-kind', f.type || 'text');
+				if (f.type === 'json') input.setAttribute('data-proxy-json', '1');
+				wrap.appendChild(input);
+				box.appendChild(wrap);
+			});
+		}
+
+		/** 读取动态字段 → 字段对象（JSON 解析失败抛出带字段名的错误）。 */
+		function kcCollectProxyTypeFields() {
+			const box = document.getElementById('kc-proxy-fields');
+			const out = {};
+			if (!box) return out;
+			const nodes = box.querySelectorAll('[data-proxy-key]');
+			for (let i = 0; i < nodes.length; i++) {
+				const node = nodes[i];
+				const key = node.getAttribute('data-proxy-key');
+				const kind = node.getAttribute('data-proxy-kind') || 'text';
+				if (kind === 'checkbox') {
+					if (node.checked) out[key] = true;
+					continue;
+				}
+				const raw = String(node.value ?? '');
+				if (kind === 'json') {
+					const text = raw.trim();
+					if (!text) continue;
+					let parsed;
+					try { parsed = JSON.parse(text); } catch (e) { throw new Error(key + ' 不是合法 JSON：' + (e && e.message ? e.message : e)); }
+					if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(key + ' 必须是 JSON 对象');
+					out[key] = parsed;
+					continue;
+				}
+				if (kind === 'list') {
+					const arr = raw.split(/[\s,，]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+					if (arr.length) out[key] = arr;
+					continue;
+				}
+				if (kind === 'list-number') {
+					const nums = raw.split(/[\s,，]+/).map(function (x) { return Number(x); }).filter(function (n) { return Number.isFinite(n); });
+					if (nums.length) out[key] = nums;
+					continue;
+				}
+				if (kind === 'number') {
+					if (raw.trim() === '') continue;
+					const n = Number(raw);
+					if (!isFinite(n)) throw new Error(key + ' 必须是数字');
+					out[key] = n;
+					continue;
+				}
+				const trimmed = raw.trim();
+				if (trimmed !== '') out[key] = kind === 'password' || kind === 'textarea' ? raw : trimmed;
+			}
+			return out;
+		}
+
+		/** 自定义落地代理列表渲染：展示协议类型、地址与关键字段（凭据打码），带「移除」按钮。 */
+		function renderKernelChainCustomList() {
+			const box = document.getElementById('kernelChainCustomList');
+			const countEl = document.getElementById('kernelChainCustomCount');
+			if (!box) return;
+			const cfg = getKernelChainConfig();
+			const list = cfg.自定义落地;
+			if (countEl) countEl.textContent = String(list.length);
+			box.innerHTML = '';
+			if (!list.length) {
+				const empty = document.createElement('div');
+				empty.className = 'kc-proxy-empty';
+				empty.textContent = '尚未添加自定义落地；可先用上方表单逐个添加，或在下方粘贴 mihomo 订阅 YAML 批量解析。';
+				box.appendChild(empty);
+				return;
+			}
+			const secretKeys = { password: 1, 'private-key': 1, 'pre-shared-key': 1, psk: 1, 'auth-str': 1, token: 1, key: 1, 'obfs-password': 1, 'private-key-passphrase': 1 };
+			const maskSecret = function (k, v) {
+				const text = String(v);
+				if (k === 'uuid' && text.length > 8) return text.slice(0, 4) + '…' + text.slice(-4);
+				if (k === 'password' || k === 'private-key' || k === 'psk' || k === 'token' || k === 'key' || k === 'auth-str' || k === 'obfs-password' || k === 'private-key-passphrase') return '••••••';
+				return text;
+			};
+			list.forEach(function (item, index) {
+				const row = document.createElement('div');
+				row.className = 'kc-proxy-item';
+				const main = document.createElement('div');
+				main.className = 'kc-proxy-item-main';
+				const nameEl = document.createElement('span');
+				nameEl.className = 'kc-proxy-item-name';
+				nameEl.textContent = String(item.name || '未命名');
+				const addrEl = document.createElement('span');
+				addrEl.className = 'kc-proxy-item-addr';
+				addrEl.textContent = String(item.type || '') + '://' + (item.username ? item.username + '@' : '') + String(item.server || '') + ':' + String(item.port || '');
+				const extras = [];
+				Object.keys(item).forEach(function (k) {
+					if (k === 'name' || k === 'type' || k === 'server' || k === 'port' || k === 'username' || k === 'password') return;
+					const v = item[k];
+					if (v === undefined || v === null || v === '' || v === false) return;
+					let text = typeof v === 'object' ? JSON.stringify(v) : String(v);
+					if (secretKeys[k] || k === 'uuid') text = maskSecret(k, v);
+					if (text.length > 40) text = text.slice(0, 40) + '…';
+					extras.push(k + '=' + text);
+				});
+				main.appendChild(nameEl);
+				main.appendChild(addrEl);
+				if (extras.length) {
+					const extraEl = document.createElement('span');
+					extraEl.className = 'kc-proxy-item-addr';
+					extraEl.textContent = extras.join(' ');
+					main.appendChild(extraEl);
+				}
+				const rm = document.createElement('button');
+				rm.type = 'button';
+				rm.className = 'kc-proxy-item-remove';
+				rm.textContent = '移除';
+				rm.addEventListener('click', function () {
+					const cur = getKernelChainConfig();
+					if (index < 0 || index >= cur.自定义落地.length) return;
+					const removed = cur.自定义落地.splice(index, 1)[0];
+					renderKernelChainCustomList();
+					showKcFeedback('ok', '已移除：' + (removed && removed.name ? removed.name : '节点'), []);
+					markModified('convert');
+				});
+				row.appendChild(main);
+				row.appendChild(rm);
+				box.appendChild(row);
+			});
+		}
+
+		/** 解析反馈面板（对齐 Warp.yaml 的 showYamlFeedback：成功 / 警告 / 失败 / 进行中）。 */
+		function showKcFeedback(kind, title, lines) {
+			const box = document.getElementById('kernelChainParseStatus');
+			if (!box) return;
+			const k = kind === 'ok' || kind === 'err' || kind === 'warn' ? kind : 'info';
+			box.hidden = false;
+			box.className = 'kc-parse-result is-' + k;
+			box.innerHTML = '';
+			const head = document.createElement('div');
+			head.className = 'kc-parse-result-title';
+			head.textContent = (k === 'ok' ? '✅ ' : k === 'warn' ? '⚠️ ' : k === 'err' ? '❌ ' : '⏳ ') + title;
+			box.appendChild(head);
+			if (lines && lines.length) {
+				const ul = document.createElement('ul');
+				ul.className = 'kc-parse-result-list';
+				for (let i = 0; i < lines.length && i < 12; i++) {
+					const li = document.createElement('li');
+					li.textContent = String(lines[i]);
+					ul.appendChild(li);
+				}
+				if (lines.length > 12) {
+					const more = document.createElement('li');
+					more.textContent = '…另有 ' + (lines.length - 12) + ' 条';
+					ul.appendChild(more);
+				}
+				box.appendChild(ul);
+			}
 		}
 
 		function updateKernelChainHelp() {
@@ -36478,25 +37124,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			if (customWrap) customWrap.style.display = (modeSel.value === 'custom' || modeSel.value === 'all') ? '' : 'none';
 		}
 
-		function renderKernelChainCustomList() {
-			const listEl = document.getElementById('kernelChainCustomList');
-			const countEl = document.getElementById('kernelChainCustomCount');
-			if (!listEl) return;
-			const cfg = getKernelChainConfig();
-			const list = cfg.自定义落地;
-			if (countEl) countEl.textContent = String(list.length);
-			if (!list.length) {
-				listEl.innerHTML = '<div class="kernel-chain-empty">暂无自定义落地节点：在上方粘贴 YAML / JSON 后点「解析并追加」</div>';
-				return;
-			}
-			listEl.innerHTML = list.map((node, idx) => {
-				const name = kernelChainEsc(node.name || '未命名');
-				const meta = kernelChainEsc(`${String(node.type || '').toUpperCase()} · ${node.server || ''}:${node.port || ''}`);
-				return `<div class="kernel-chain-item"><div class="kernel-chain-item-main"><span class="kernel-chain-item-name" title="${name}">${name}</span><span class="kernel-chain-item-meta" title="${meta}">${meta}</span></div><button type="button" class="kernel-chain-item-remove" data-kc-index="${idx}" onclick="removeKernelChainCustomNode(${idx})">移除</button></div>`;
-			}).join('');
-		}
-
-		// 渲染 / 回填 内核链式 区块（renderUI、cancelEdit 都调用）
+		/** 渲染 / 回填 内核链式 区块（renderUI、cancelEdit 都调用）。 */
 		function syncKernelChainSection() {
 			const section = document.getElementById('kernelChainSection');
 			const modeSel = document.getElementById('kernelChainMode');
@@ -36508,6 +37136,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			const cfg = getKernelChainConfig();
 			modeSel.value = cfg.模式;
 			updateKernelChainHelp();
+			renderKcProxyTypeFields();
 			renderKernelChainCustomList();
 		}
 
@@ -36519,84 +37148,156 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			markModified('convert');
 		}
 
-		function setKernelChainParseStatus(text, kind) {
-			const el = document.getElementById('kernelChainParseStatus');
-			if (!el) return;
-			el.textContent = text || '';
-			el.classList.remove('is-ok', 'is-error');
-			if (kind === 'ok') el.classList.add('is-ok');
-			if (kind === 'error') el.classList.add('is-error');
+		/** 添加自定义落地代理（方案 A：多协议动态表单）：前端基础校验后写入列表（点「保存」才持久化）。 */
+		function kcAddCustomProxy() {
+			const nameInput = document.getElementById('kc-proxy-name');
+			const typeSel = document.getElementById('kc-proxy-type');
+			const serverInput = document.getElementById('kc-proxy-server');
+			const portInput = document.getElementById('kc-proxy-port');
+			const type = kcCurrentProxyType();
+			let name = String(nameInput && nameInput.value || '').trim();
+			const server = String(serverInput && serverInput.value || '').trim();
+			const port = Number(portInput && portInput.value);
+			const cfg = getKernelChainConfig();
+			if (!name) name = '自定义落地-' + (cfg.自定义落地.length + 1);
+			if (!server) { showToast('请填写落地服务器地址', 'error'); return; }
+			if (/[\s"'\x60]/.test(server) || server.indexOf('://') >= 0) { showToast('服务器地址格式无效', 'error'); return; }
+			if (!isFinite(port) || port < 1 || port > 65535) { showToast('端口必须在 1–65535 之间', 'error'); return; }
+			let fields;
+			try { fields = kcCollectProxyTypeFields(); } catch (e) { showToast(e.message || '参数字段格式无效', 'error'); return; }
+			const schema = kcSchemaForType(type);
+			for (let i = 0; i < schema.length; i++) {
+				const f = schema[i];
+				if (f.required && (fields[f.key] === undefined || fields[f.key] === '')) { showToast('请填写必填项：' + f.label, 'error'); return; }
+			}
+			if (cfg.自定义落地.length >= KERNEL_CHAIN_MAX_CUSTOM) { showToast('自定义落地最多 ' + KERNEL_CHAIN_MAX_CUSTOM + ' 个', 'error'); return; }
+			const entry = { name: name, type: type, server: server, port: Math.floor(port) };
+			// 通用 JSON 字段（无专用 schema 的协议）：合并到节点，公共字段与 dialer-proxy 不允许覆盖
+			if (fields.__json && typeof fields.__json === 'object') {
+				Object.keys(fields.__json).forEach(function (k) {
+					if (k === 'name' || k === 'type' || k === 'server' || k === 'port' || k === 'dialer-proxy') return;
+					entry[k] = fields.__json[k];
+				});
+			}
+			Object.keys(fields).forEach(function (k) { if (k !== '__json') entry[k] = fields[k]; });
+			// 名称去重（与后端 -2/-3 规则一致）
+			const existing = new Set(cfg.自定义落地.map(function (n) { return String(n.name || ''); }));
+			let unique = name, seq = 2;
+			while (existing.has(unique)) unique = name + '-' + (seq++);
+			entry.name = unique;
+			cfg.自定义落地.push(entry);
+			if (nameInput) nameInput.value = '';
+			if (serverInput) serverInput.value = '';
+			if (portInput) portInput.value = '';
+			renderKcProxyTypeFields();
+			renderKernelChainCustomList();
+			markModified('convert');
+			showToast('已添加自定义落地：' + unique + '（' + type + '://' + server + ':' + Math.floor(port) + '），保存后生效', 'success');
+		}
+
+		let kernelChainParseSeq = 0;
+
+		/**
+		 * 方案 B：解析 mihomo 订阅 YAML（完整订阅 / 节点片段 / Base64 / 订阅链接），调用 /admin/parse-proxies 后追加到自定义落地列表。
+		 * 粘贴内容优先；文本框为空时使用订阅链接拉取。成功、失败都会在按钮下方给出可见反馈。
+		 */
+		async function parseKernelChainCustomNodes() {
+			const area = document.getElementById('kernelChainCustomYaml');
+			const urlInput = document.getElementById('kernelChainYamlUrl');
+			if (!area) return;
+			const text = String(area.value || '');
+			const url = String(urlInput && urlInput.value || '').trim();
+			const useUrl = !text.trim() && !!url;
+			if (!text.trim() && !url) {
+				showKcFeedback('err', '解析失败：没有内容', ['请粘贴 mihomo 订阅 YAML（完整订阅或节点片段），或在链接输入框填写订阅链接']);
+				showToast('请先粘贴 YAML 或填写订阅链接', 'error');
+				return;
+			}
+			const btn = document.getElementById('kernelChainParseBtn');
+			const seq = ++kernelChainParseSeq;
+			if (btn) { btn.disabled = true; btn.textContent = '解析中…'; }
+			showKcFeedback('info', useUrl ? '正在拉取订阅链接…' : '正在解析 YAML…', [useUrl ? url : '已读取 ' + text.length + ' 个字符']);
+			try {
+				const r = await fetch('/admin/parse-proxies', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(useUrl ? { url: url } : { yaml: text })
+				});
+				let body = {};
+				try { body = await r.json(); } catch (_) { body = {}; }
+				if (seq !== kernelChainParseSeq) return;
+				if (!r.ok || !body.ok) {
+					const msg = body.error || ('HTTP ' + r.status);
+					const errLines = Array.isArray(body.errors) ? body.errors.map(function (e) { return String(e); }) : [];
+					showKcFeedback('err', '解析失败', [msg].concat(errLines));
+					showToast('解析失败：' + msg, 'error');
+					return;
+				}
+				const list = Array.isArray(body.nodes) ? body.nodes : [];
+				if (!list.length) {
+					showKcFeedback('err', '解析失败：没有可用节点', Array.isArray(body.errors) ? body.errors : []);
+					showToast('未解析出有效节点', 'error');
+					return;
+				}
+				const cfg = getKernelChainConfig();
+				const room = KERNEL_CHAIN_MAX_CUSTOM - cfg.自定义落地.length;
+				if (room <= 0) {
+					showKcFeedback('err', '无法添加：落地列表已满（' + KERNEL_CHAIN_MAX_CUSTOM + ' 个）', ['请先在列表中移除部分节点，再重新解析']);
+					showToast('自定义落地最多 ' + KERNEL_CHAIN_MAX_CUSTOM + ' 个，请先移除部分节点', 'error');
+					return;
+				}
+				const take = list.slice(0, room);
+				const existing = new Set(cfg.自定义落地.map(function (n) { return String(n.name || ''); }));
+				take.forEach(function (node) {
+					const copy = Object.assign({}, node);
+					let name = String(copy.name || (copy.type + ' ' + copy.server + ':' + copy.port)).trim();
+					let unique = name, n = 2;
+					while (existing.has(unique)) unique = name + '-' + (n++);
+					existing.add(unique); copy.name = unique;
+					cfg.自定义落地.push(copy);
+				});
+				area.value = '';
+				if (urlInput) urlInput.value = '';
+				renderKernelChainCustomList();
+				markModified('convert');
+				const lines = [];
+				const shapeText = body.shape === 'full' ? '完整订阅（已自动只取 proxies: 节点）' : body.shape === 'base64' ? 'Base64 编码的订阅（已自动解码并取 proxies: 节点）' : '节点片段（- name: 列表）';
+				lines.push('来源：' + (body.source === 'url' ? '订阅链接 ' + (body.finalUrl || url) : '粘贴文本') + '；格式：' + shapeText);
+				lines.push('共发现 ' + (body.total || list.length) + ' 个节点：采纳 ' + take.length + ' 个' + (body.rejected && body.rejected.length ? '，忽略 ' + body.rejected.length + ' 个' : '') + (body.truncated ? '，超出上限截断 ' + body.truncated + ' 个' : ''));
+				if (room < list.length) lines.push('当前列表只剩 ' + room + ' 个空位，本次只追加 ' + take.length + ' 个；其余节点可保存后再次解析');
+				const detail = Array.isArray(body.errors) ? body.errors.map(function (e) { return String(e); }) : [];
+				for (let i = 0; i < detail.length; i++) lines.push('忽略：' + detail[i]);
+				const partial = !!((body.rejected && body.rejected.length) || body.truncated || detail.length || room < list.length);
+				lines.push('已追加到列表，点「保存」后才会写入并生效');
+				showKcFeedback(partial ? 'warn' : 'ok', partial ? '解析成功（部分节点未采纳）' : '解析成功', lines);
+				let note = '已解析 ' + (body.total || list.length) + ' 个节点，采纳 ' + take.length + ' 个';
+				if (body.rejected && body.rejected.length) note += '，忽略 ' + body.rejected.length + ' 个';
+				if (body.truncated) note += '，超出上限截断 ' + body.truncated + ' 个';
+				showToast(note, partial ? 'info' : 'success');
+			} catch (e) {
+				if (seq !== kernelChainParseSeq) return;
+				const em = e && e.message ? e.message : e;
+				showKcFeedback('err', '解析失败：' + em, ['请检查网络后重试，或改为直接粘贴 YAML 文本']);
+				showToast('解析失败：' + em, 'error');
+			} finally {
+				if (btn && seq === kernelChainParseSeq) { btn.disabled = false; btn.textContent = '解析并添加到落地列表'; }
+			}
 		}
 
 		function clearKernelChainCustomYaml() {
 			const ta = document.getElementById('kernelChainCustomYaml');
 			if (ta) ta.value = '';
-			setKernelChainParseStatus('', '');
+			const u = document.getElementById('kernelChainYamlUrl');
+			if (u) u.value = '';
+			const box = document.getElementById('kernelChainParseStatus');
+			if (box) { box.hidden = true; box.innerHTML = ''; }
 		}
 
-		function removeKernelChainCustomNode(idx) {
-			const cfg = getKernelChainConfig();
-			if (!Number.isInteger(idx) || idx < 0 || idx >= cfg.自定义落地.length) return;
-			const removed = cfg.自定义落地.splice(idx, 1)[0];
-			renderKernelChainCustomList();
-			setKernelChainParseStatus(`已移除：${removed && removed.name ? removed.name : '节点'}`, 'ok');
-			markModified('convert');
-		}
-
-		// 调用后端 /admin/parse-proxies 解析粘贴的 YAML/JSON/Base64，并追加到自定义落地列表
-		async function parseKernelChainCustomNodes() {
-			const ta = document.getElementById('kernelChainCustomYaml');
-			const btn = document.getElementById('kernelChainParseBtn');
-			if (!ta) return;
-			const text = String(ta.value || '').trim();
-			if (!text) { setKernelChainParseStatus('请先粘贴 mihomo YAML / JSON 节点内容', 'error'); return; }
-			if (text.length > 512 * 1024) { setKernelChainParseStatus('内容过大（上限 512KB）', 'error'); return; }
-			const seq = ++kernelChainParseSeq;
-			if (btn) btn.disabled = true;
-			setKernelChainParseStatus('解析中…', '');
-			try {
-				const response = await fetch('/admin/parse-proxies', {
-					method: 'POST',
-					headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-					body: text
-				});
-				let data = null;
-				try { data = await response.json(); } catch (_) { data = null; }
-				if (seq !== kernelChainParseSeq) return;
-				if (!response.ok || !data || !data.ok) {
-					const err = (data && data.error) || `HTTP ${response.status}`;
-					const rejected = (data && Array.isArray(data.rejected) && data.rejected.length) ? `（无效：${data.rejected.slice(0, 3).join('、')}）` : '';
-					setKernelChainParseStatus('❌ ' + err + rejected, 'error');
-					return;
-				}
-				const cfg = getKernelChainConfig();
-				const existing = new Set(cfg.自定义落地.map((n) => String(n.name || '')));
-				let added = 0, skipped = 0;
-				for (const node of (data.nodes || [])) {
-					if (!node || !node.type || !node.server || !node.port) continue;
-					let name = String(node.name || `${node.type} ${node.server}:${node.port}`).trim();
-					let base = name, n = 2;
-					while (existing.has(name)) name = `${base} #${n++}`;
-					existing.add(name);
-					cfg.自定义落地.push({ ...node, name });
-					added++;
-				}
-				const rejected = Array.isArray(data.rejected) ? data.rejected : [];
-				renderKernelChainCustomList();
-				ta.value = '';
-				if (added > 0) {
-					markModified('convert');
-					setKernelChainParseStatus(`✅ 已追加 ${added} 个节点${skipped ? `，跳过 ${skipped} 个` : ''}${rejected.length ? `，无效 ${rejected.length} 个` : ''}`, 'ok');
-				} else {
-					setKernelChainParseStatus('❌ 未解析出有效节点' + (rejected.length ? `（无效：${rejected.slice(0, 3).join('、')}）` : ''), 'error');
-				}
-			} catch (error) {
-				if (seq !== kernelChainParseSeq) return;
-				setKernelChainParseStatus('❌ 解析请求失败：' + (error && error.message ? error.message : error), 'error');
-			} finally {
-				if (btn && seq === kernelChainParseSeq) btn.disabled = false;
-			}
-		}
+		// 协议下拉切换时重渲染动态字段
+		document.addEventListener('DOMContentLoaded', function () {
+			const typeSel = document.getElementById('kc-proxy-type');
+			if (typeSel) typeSel.addEventListener('change', renderKcProxyTypeFields);
+		});
 
 		async function saveConvert() {
 			const hasSubList = currentConfig.订阅转换配置?.SUBLIST !== undefined;
