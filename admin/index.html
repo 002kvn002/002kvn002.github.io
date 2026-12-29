@@ -36758,7 +36758,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 		/** 返回该节点不能作为 Worker TCP 落地的原因。空字符串表示参数兼容。 */
 		function kcWorkerLandingIssue(node) {
 			const type = node.type;
-			if (type !== 'ss' && type !== 'trojan' && type !== 'vless') return '此协议尚未接入 Worker 自定义落地';
+			if (!['http', 'ss', 'trojan', 'vless'].includes(type)) return '此协议尚未接入 Worker 自定义落地';
 			const host = String(node.server || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
 			const ipv4 = (value) => /^\d{1,3}(\.\d{1,3}){3}$/.test(value);
 			const addr = ipv4(host) ? host : host.startsWith('::ffff:') ? host.slice(7) : '';
@@ -36767,6 +36767,12 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				(a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127));
 			const restrictedIPv6 = host.includes(':') && (host === '::' || host === '::1' || /^f(?:e[89ab]|c|d)/.test(host));
 			if (!host || /(?:^|\.)localhost$|\.(?:local|internal)$/.test(host) || restrictedIPv4 || restrictedIPv6) return 'Worker 落地需要公网地址';
+			if (type === 'http') {
+				if (node.headers && Object.keys(node.headers).length) return 'Worker HTTP CONNECT 不支持自定义请求头';
+				if (['certificate', 'private-key', 'fingerprint', 'name-cert-verify', 'skip-cert-verify'].some(key => node[key])) return 'Worker HTTPS 落地需要标准证书验证';
+				if (node.tls === true && (ipv4(host) || !/^[a-z0-9.-]+$/i.test(String(node.server || '')) || (node.sni && String(node.sni).toLowerCase() !== host))) return 'HTTPS 落地需要与 TLS 主机名一致的公网域名';
+				return '';
+			}
 			if (type === 'ss') {
 				if (!['aes-128-gcm', 'aes-256-gcm'].includes(node.cipher)) return 'Worker 仅支持 AES-128-GCM 或 AES-256-GCM';
 				if (typeof node.password !== 'string' || !node.password) return '缺少 Shadowsocks 密码';
@@ -36786,37 +36792,89 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			if (tlsNames.some(value => value !== host)) return 'TLS 主机名必须与服务器地址一致';
 			const customOptions = ['certificate', 'ech-opts', 'fingerprint', 'flow', 'grpc-opts', 'h2-opts', 'http-opts', 'jls-opts', 'name-cert-verify', 'private-key', 'reality-opts', 'restls-opts', 'shadow-tls-opts', 'skip-cert-verify', 'ss-opts', 'ws-opts'];
 			if (customOptions.some(key => node[key])) return 'Worker 需要标准握手和 Cloudflare 原生 TLS';
-			if (xhttp ? node.alpn?.length : node.alpn || node['client-fingerprint'] || node['xhttp-opts']) return 'Worker 出站需要运行时默认 TLS 参数';
+			if (xhttp && !kcWorkerHttpAlpn(node.alpn)) return 'Worker 需要可用的 HTTP/2 或 HTTP/1.1';
+			if (!xhttp && (node.alpn || node['client-fingerprint'] || node['xhttp-opts'])) return 'Worker 出站需要运行时默认 TLS 参数';
 			if (type === 'vless' && node.encryption && node.encryption !== 'none') return 'Worker 仅支持标准 VLESS 握手';
-			if (xhttp) return kcWorkerXhttpIssue(node['xhttp-opts'], host);
+			if (xhttp && !kcWorkerXhttpOptions(node['xhttp-opts'], host, node.port)) return 'XHTTP 参数不在 Worker 支持范围内';
 			return '';
 		}
 
-		function kcWorkerXhttpIssue(options = {}, host) {
-			if (!options || typeof options !== 'object' || Array.isArray(options)) return 'XHTTP 参数必须为对象';
-			const supported = new Set(['host', 'path', 'mode', 'x-padding-bytes', 'no-grpc-header', 'no-sse-header', 'session-placement', 'session-key', 'seq-placement', 'seq-key', 'sc-max-each-post-bytes', 'sc-min-posts-interval-ms', 'uplink-data-placement', 'uplink-http-method', 'headers']);
-			const unsupported = Object.keys(options).find(key => !supported.has(key));
-			if (unsupported) return 'Worker 不支持该 XHTTP 参数：' + unsupported;
-			if (options.host && String(options.host).toLowerCase() !== host) return 'XHTTP Host 必须与服务器域名一致';
-			if (!['auto', 'packet-up', 'stream-up', 'stream-one'].includes(options.mode || 'auto')) return 'XHTTP 模式无效';
-			const path = options.path || '/';
-			if (typeof path !== 'string' || !/^\/(?!\/)[^#\\\s]*$/.test(path)) return 'XHTTP 路径无效';
-			const sessionPlacement = options['session-placement'] || 'path';
-			const seqPlacement = options['seq-placement'] || 'path';
-			const sessionKey = options['session-key'] || 'x_session';
-			const seqKey = options['seq-key'] || 'x_seq';
-			if (![sessionPlacement, seqPlacement].every(p => p === 'path' || p === 'query') || ![sessionKey, seqKey].every(k => /^[\w-]{1,64}$/.test(k))) return 'XHTTP 会话与序号仅支持路径或查询参数';
-			if (sessionPlacement === 'query' && seqPlacement === 'query' && sessionKey === seqKey) return 'XHTTP 会话与序号的查询参数不能同名';
-			if ((options['uplink-data-placement'] || 'body') !== 'body' || (options['uplink-http-method'] || 'POST') !== 'POST') return 'XHTTP 上行需要使用 POST 请求体';
-			for (const [key, min, max] of [['x-padding-bytes', 0, 8192], ['sc-max-each-post-bytes', 1, 4000000], ['sc-min-posts-interval-ms', 0, 10000]]) {
-				if (options[key] == null) continue;
-				const m = /^(\d{1,7})(?:-(\d{1,7}))?$/.exec(String(options[key]));
-				if (!m || Number(m[1]) < min || Number(m[1]) > Number(m[2] ?? m[1]) || Number(m[2] ?? m[1]) > max) return 'XHTTP 数值范围无效：' + key;
-			}
-			const headers = options.headers || {};
+		function kcWorkerHttpAlpn(alpn) {
+			return alpn == null || (Array.isArray(alpn) && (!alpn.length || alpn.some(protocol => protocol === 'h2' || protocol === 'http/1.1')) && alpn.every(protocol => ['h2', 'http/1.1', 'h3'].includes(protocol)));
+		}
+
+		function kcWorkerXhttpOptions(input = {}, server, port, downlink = false) {
+			if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+			const supported = new Set(['host', 'path', 'mode', 'x-padding-bytes', 'x-padding-obfs-mode', 'x-padding-placement', 'x-padding-key', 'x-padding-header', 'x-padding-method', 'no-grpc-header', 'no-sse-header', 'session-placement', 'session-key', 'session-table', 'session-length', 'seq-placement', 'seq-key', 'sc-max-each-post-bytes', 'sc-min-posts-interval-ms', 'uplink-data-placement', 'uplink-http-method', 'uplink-data-key', 'uplink-chunk-size', 'headers', 'download-settings']);
+			if (Object.keys(input).some(key => !supported.has(key))) return null;
+			if (input.host && String(input.host).toLowerCase() !== server.toLowerCase()) return null;
+			const mode = input.mode || 'auto';
+			if (!['auto', 'packet-up', 'stream-up', 'stream-one'].includes(mode)) return null;
+			const path = input.path || '/';
+			if (typeof path !== 'string' || !/^\/(?!\/)[^#\\\s]*$/.test(path)) return null;
+			const sessionPlacement = input['session-placement'] || 'path';
+			const seqPlacement = input['seq-placement'] || 'path';
+			const sessionKey = input['session-key'] || (sessionPlacement === 'header' ? 'X-Session' : 'x_session');
+			const seqKey = input['seq-key'] || (seqPlacement === 'header' ? 'X-Seq' : 'x_seq');
+			const keyOK = key => typeof key === 'string' && /^[\w-]{1,64}$/.test(key);
+			const headerOK = key => keyOK(key) && /^(?:referer|accept|user-agent|x-[\w-]+)$/i.test(key);
+			const fields = ['path', 'query', 'header', 'cookie'];
+			if (![sessionPlacement, seqPlacement].every(p => fields.includes(p)) || ![sessionKey, seqKey].every(keyOK)) return null;
+			if ((sessionPlacement === 'header' && !headerOK(sessionKey)) || (seqPlacement === 'header' && !headerOK(seqKey))) return null;
+			if (sessionPlacement !== 'path' && seqPlacement === sessionPlacement && seqKey.toLowerCase() === sessionKey.toLowerCase()) return null;
+			const dataPlacement = input['uplink-data-placement'] || 'body';
+			const dataKey = input['uplink-data-key'] ?? '';
+			const uploadMethod = input['uplink-http-method'] || 'POST';
+			if (!['auto', 'body', 'header', 'cookie'].includes(dataPlacement) || (dataKey !== '' && !keyOK(dataKey))) return null;
+			const carriesBody = dataPlacement === 'auto' || dataPlacement === 'body';
+			if (!['POST', 'PUT', 'PATCH', 'GET'].includes(uploadMethod) || (uploadMethod === 'GET' && carriesBody)) return null;
+			if (mode.startsWith('stream-') && (!carriesBody || uploadMethod === 'GET')) return null;
+			const range = (key, fallback, max) => {
+				const value = String(input[key] ?? fallback);
+				const m = /^(\d{1,7})(?:-(\d{1,7}))?$/.exec(value);
+				if (!m) return null;
+				const min = Number(m[1]), upper = Number(m[2] ?? m[1]);
+				return min <= upper && upper <= max ? [min, upper] : null;
+			};
+			const padding = range('x-padding-bytes', '100-1000', 8192);
+			const packetSize = range('sc-max-each-post-bytes', 1000000, 4000000);
+			const packetInterval = range('sc-min-posts-interval-ms', 30, 10000);
+			const chunkSize = range('uplink-chunk-size', dataPlacement === 'cookie' ? '2048-3072' : '3000-4000', 8192);
+			const sessionLength = range('session-length', 0, 128);
+			const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', lower = upper.toLowerCase(), digits = '0123456789';
+			const presets = { ALPHABET: upper, Alphabet: upper + lower, alphabet: lower, BASE36: digits + upper, base36: digits + lower, Base62: digits + upper + lower, HEX: digits + 'ABCDEF', hex: digits + 'abcdef', number: digits };
+			const table = input['session-table'] ?? '';
+			if (typeof table !== 'string' || !/^[\w-]{0,256}$/.test(table)) return null;
+			const sessionTable = Object.hasOwn(presets, table) ? presets[table] : table;
+			if (!padding || !packetSize || packetSize[0] < 1 || !packetInterval || !chunkSize || !chunkSize[0] || !sessionLength) return null;
+			const customPadding = input['x-padding-obfs-mode'] === true;
+			const paddingPlacement = customPadding ? input['x-padding-placement'] : 'queryInHeader';
+			const paddingKey = customPadding ? input['x-padding-key'] : 'x_padding';
+			const paddingHeader = customPadding ? input['x-padding-header'] : 'Referer';
+			const paddingMethod = customPadding ? input['x-padding-method'] || 'repeat-x' : 'repeat-x';
+			if (!['repeat-x', 'tokenish'].includes(paddingMethod)) return null;
+			if (!['queryInHeader', 'query', 'header', 'cookie'].includes(paddingPlacement)) return null;
+			if (['query', 'queryInHeader', 'cookie'].includes(paddingPlacement) && !keyOK(paddingKey)) return null;
+			if (['header', 'queryInHeader'].includes(paddingPlacement) && !headerOK(paddingHeader)) return null;
+			const headers = input.headers || {};
 			if (typeof headers !== 'object' || Array.isArray(headers) || Object.entries(headers).some(([key, value]) =>
-				!/^[\w-]{1,64}$/.test(key) || !/^(?:accept|user-agent|x-[\w-]+)$/i.test(key) || typeof value !== 'string' || /[^\t\x20-\x7e]/.test(value))) return 'XHTTP 自定义请求头不兼容';
-			return '';
+				!/^[\w-]{1,64}$/.test(key) || !/^(?:accept|user-agent|x-[\w-]+)$/i.test(key) || typeof value !== 'string' || /[^\t\x20-\x7e]/.test(value))) return null;
+			let download = null;
+			if (input['download-settings'] !== undefined) {
+				const settings = input['download-settings'];
+				if (downlink || mode === 'stream-one' || !settings || typeof settings !== 'object' || Array.isArray(settings)) return null;
+				if (Object.keys(settings).some(key => !['server', 'port', 'servername', 'tls', 'alpn', 'path', 'host', 'headers', 'client-fingerprint'].includes(key))) return null;
+				const { server: target = server, port: targetPort = port, servername, tls = true, alpn, 'client-fingerprint': fingerprint, ...overrides } = settings;
+				if (typeof target !== 'string' || !/^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/i.test(target) || /(?:^|\.)localhost$|\.(?:local|internal)$/i.test(target) || !Number.isInteger(Number(targetPort)) || Number(targetPort) < 1 || Number(targetPort) > 65535) return null;
+				if (tls !== true || !kcWorkerHttpAlpn(alpn) || (servername && String(servername).toLowerCase() !== target.toLowerCase())) return null;
+				const inherited = { ...input, ...overrides };
+				delete inherited['download-settings'];
+				if (!Object.hasOwn(overrides, 'host') && target.toLowerCase() !== server.toLowerCase()) delete inherited.host;
+				const options = kcWorkerXhttpOptions(inherited, target, targetPort, true);
+				if (!options) return null;
+				download = { server: target, port: Number(targetPort), options };
+			}
+			return { mode: mode === 'auto' ? 'packet-up' : mode, path, sessionPlacement, seqPlacement, sessionKey, seqKey, sessionTable, sessionLength, padding, paddingPlacement, paddingKey, paddingHeader, paddingMethod, packetSize, packetInterval, headers, dataPlacement, dataKey, uploadMethod, chunkSize, download, noGrpcHeader: input['no-grpc-header'] === true };
 		}
 
 		/** 协议类型 → 表单字段（无专用 schema 的类型给一个通用 JSON 字段）。 */
