@@ -3192,6 +3192,10 @@
 			gap: 10px
 		}
 
+		#kernelChainWorkerCustomWrap[hidden] {
+			display: none;
+		}
+
 		.checkbox-group input[type="checkbox"] {
 			width: 18px;
 			height: 18px;
@@ -20757,6 +20761,10 @@
 							<input type="checkbox" id="kernelChainClientEnabled" onchange="markModified('convert')">
 							<label for="kernelChainClientEnabled" class="checkbox-label" title="关闭后订阅会省略客户端落地组，Worker 落地和 PROXYIP 仍可用。">启用客户端落地</label>
 						</div>
+						<div id="kernelChainWorkerCustomWrap" class="checkbox-group" hidden>
+							<input type="checkbox" id="kernelChainWorkerCustomEnabled" onchange="markModified('convert')">
+							<label for="kernelChainWorkerCustomEnabled" class="checkbox-label" title="将兼容的自定义节点加入「Worker 处理」。Worker 落地只转发 TCP。">启用 Worker 自定义落地</label>
+						</div>
 						<div id="kernelChainCustomWrap">
 							<div class="kc-field">
 								<label class="kc-label">自定义落地代理（mihomo 多协议：SOCKS5 / HTTP / VLESS / VMess / Trojan / SS / SSR / Snell / Hysteria2 / TUIC / WireGuard / AnyTLS / SSH 等）</label>
@@ -36747,6 +36755,40 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			return currentConfig.内核链式;
 		}
 
+		/** 返回该节点不能作为 Worker TCP 落地的原因。空字符串表示参数兼容。 */
+		function kcWorkerLandingIssue(node) {
+			const type = node.type;
+			if (type !== 'ss' && type !== 'trojan' && type !== 'vless') return '此协议尚未接入 Worker 自定义落地';
+			const host = String(node.server || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+			const ipv4 = (value) => /^\d{1,3}(\.\d{1,3}){3}$/.test(value);
+			const addr = ipv4(host) ? host : host.startsWith('::ffff:') ? host.slice(7) : '';
+			const [a, b, ...rest] = addr.split('.').map(Number);
+			const restrictedIPv4 = ipv4(addr) && ([a, b, ...rest].some(octet => octet > 255) || a === 0 || a === 10 || a === 127 ||
+				(a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127));
+			const restrictedIPv6 = host.includes(':') && (host === '::' || host === '::1' || /^f(?:e[89ab]|c|d)/.test(host));
+			if (!host || /(?:^|\.)localhost$|\.(?:local|internal)$/.test(host) || restrictedIPv4 || restrictedIPv6) return 'Worker 落地需要公网地址';
+			if (type === 'ss') {
+				if (!['aes-128-gcm', 'aes-256-gcm'].includes(node.cipher)) return 'Worker 仅支持 AES-128-GCM 或 AES-256-GCM';
+				if (typeof node.password !== 'string' || !node.password) return '缺少 Shadowsocks 密码';
+				if (node.plugin || node['plugin-opts'] || node['udp-over-tcp']) return 'Worker 不支持插件或 UDP over TCP';
+				return '';
+			}
+			if (node.network && node.network !== 'tcp') return 'Worker 仅支持 TCP 传输';
+			if (ipv4(host) || !/^[a-z0-9.-]+$/i.test(String(node.server || ''))) return 'Cloudflare 原生 TLS 需要域名';
+			if (type === 'vless') {
+				if (node.tls !== true) return 'VLESS 需要启用 TLS';
+				if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(String(node.uuid || ''))) return '缺少有效的 VLESS UUID';
+			} else if (typeof node.password !== 'string' || !node.password) {
+				return '缺少 Trojan 密码';
+			}
+			const tlsNames = [node.servername, node.sni].filter(Boolean).map(value => String(value).toLowerCase());
+			if (tlsNames.some(value => value !== host)) return 'TLS 主机名必须与服务器地址一致';
+			const customOptions = ['alpn', 'certificate', 'client-fingerprint', 'ech-opts', 'fingerprint', 'flow', 'grpc-opts', 'h2-opts', 'http-opts', 'jls-opts', 'name-cert-verify', 'private-key', 'reality-opts', 'restls-opts', 'shadow-tls-opts', 'skip-cert-verify', 'ss-opts', 'ws-opts', 'xhttp-opts'];
+			if (customOptions.some(key => node[key])) return 'Worker 仅支持默认 TCP 握手和 Cloudflare 原生 TLS';
+			if (type === 'vless' && node.encryption && node.encryption !== 'none') return 'Worker 仅支持标准 VLESS TCP 握手';
+			return '';
+		}
+
 		/** 协议类型 → 表单字段（无专用 schema 的类型给一个通用 JSON 字段）。 */
 		function kcSchemaForType(type) {
 			if (KERNEL_CHAIN_SCHEMAS[type]) return KERNEL_CHAIN_SCHEMAS[type];
@@ -37015,6 +37057,13 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				});
 				main.appendChild(nameEl);
 				main.appendChild(addrEl);
+				if (typeof cfg.Worker自定义落地 === 'boolean') {
+					const issue = kcWorkerLandingIssue(item);
+					const capability = document.createElement('span');
+					capability.className = 'kc-hint kc-worker-landing-capability';
+					capability.textContent = issue ? '仅客户端 · ' + issue : 'Worker 兼容 · 仅 TCP';
+					main.appendChild(capability);
+				}
 				if (extras.length) {
 					const extraEl = document.createElement('span');
 					extraEl.className = 'kc-proxy-item-addr';
@@ -37076,7 +37125,10 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 			const supported = currentConfig.内核链式 !== undefined;
 			section.style.display = supported ? "" : "none";
 			if (!supported) return;
-			document.getElementById('kernelChainClientEnabled').checked = getKernelChainConfig().客户端落地 !== false;
+			const cfg = getKernelChainConfig();
+			document.getElementById('kernelChainClientEnabled').checked = cfg.客户端落地 !== false;
+			document.getElementById('kernelChainWorkerCustomWrap').hidden = typeof cfg.Worker自定义落地 !== 'boolean';
+			document.getElementById('kernelChainWorkerCustomEnabled').checked = cfg.Worker自定义落地 === true;
 			renderKcProxyTypeFields();
 			renderKernelChainCustomList();
 		}
@@ -37267,6 +37319,7 @@ html.dark-mode #proxy-diag-panel{background:#141a22;border-color:#2a3441}
 				const cfg = getKernelChainConfig();
 				currentConfig.内核链式 = {
 					客户端落地: document.getElementById('kernelChainClientEnabled').checked,
+					...(typeof cfg.Worker自定义落地 === 'boolean' ? { Worker自定义落地: document.getElementById('kernelChainWorkerCustomEnabled').checked } : {}),
 					// 保留节点对象引用，列表上的编辑器在保存后仍能定位原条目。
 					自定义落地: cfg.自定义落地.filter(n => n && typeof n === 'object' && n.type && n.server && n.port),
 				};
